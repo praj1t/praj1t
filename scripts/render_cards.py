@@ -43,10 +43,11 @@ USERNAME = os.environ.get("PROFILE_USER", "praj1t")
 NAME = "Prajit Balan"  # drawn on two lines: first word, then the rest
 NAME_TRACKING = -1.5   # letter-spacing of the name, px
 NAME_LINE_HEIGHT = 1.0  # distance between the two lines of the name, in ems
+SUBTITLE = "Computer Engineering @ University of Waterloo"  # single italic serif line under the name
 LIKE_TO_DO_LABEL = "ABOUT"
 LIKE_TO_DO = (
-    "Computer Engineering @ University of Waterloo. "
-    "Building AI agents and full-stack systems. Currently learning inference."
+    "Building AI agents and full-stack systems. "
+    "Currently learning inference."
 )
 
 # Hand-set numbers (GitHub can't know these).
@@ -76,6 +77,8 @@ GOLD_RAMP = ["#EAE6DB", "#F1E2B0", "#E3C66E", "#C99C2C", "#94690B"]
 # Fonts: source WOFFs live in fonts/ (SIL OFL). key -> (file, css family, weight, style)
 FONTS = {
     "display": ("unbounded-latin-800-normal.woff", "PX Display", 800, "normal"),
+    "serifi": ("newsreader-latin-500-italic.woff", "PX Serif Italic", 500, "italic"),
+    "grotesk": ("space-grotesk-latin-400-normal.woff", "PX Grotesk", 400, "normal"),
     "sans": ("inter-latin-400-normal.woff", "PX Sans", 400, "normal"),
     "sansb": ("inter-latin-600-normal.woff", "PX Sans Semibold", 600, "normal"),
     "mono": ("jetbrains-mono-latin-400-normal.woff", "PX Mono", 400, "normal"),
@@ -83,6 +86,8 @@ FONTS = {
 }
 FALLBACKS = {
     "display": "Unbounded,'Arial Black','Helvetica Neue',Arial,sans-serif",
+    "serifi": "Newsreader,Georgia,'Times New Roman',serif",
+    "grotesk": "'Space Grotesk',Inter,'Helvetica Neue',Arial,sans-serif",
     "sans": "Inter,'Helvetica Neue',Arial,sans-serif",
     "sansb": "Inter,'Helvetica Neue',Arial,sans-serif",
     "mono": "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace",
@@ -644,16 +649,23 @@ def card_hero(t0: float) -> Card:
     left_w = 400
     size = min(fit("display", ln, 108, left_w, NAME_TRACKING, floor=56) for ln in lines)
     line_h = size * NAME_LINE_HEIGHT
-    tag_lines = FB.wrap("sans", LIKE_TO_DO, 19, left_w, 3)
-    # stack: name lines, gap, label, tagline; centred vertically in the card
+    sub_size = fit("serifi", SUBTITLE, 18.5, left_w, 0.0, floor=14) if SUBTITLE else 0
+    tag_size, tag_lh = 16, 23
+    tag_lines = FB.wrap("grotesk", LIKE_TO_DO, tag_size, left_w, 3)
+    # stack: name lines, gap, label, italic subtitle, tagline; optically centred in the card
     name_h = size * 0.74 + line_h * (len(lines) - 1)
-    block = name_h + 62 + 32 + 28 * (len(tag_lines) - 1)
-    h = round(max(HERO_MIN_H, block + 112))
-    top = (h - block) / 2
+    label_gap = 60
+    sub_gap = 30 if SUBTITLE else 0
+    tag_gap = 35 if SUBTITLE else 30
+    block = name_h + label_gap + sub_gap + tag_gap + tag_lh * (len(tag_lines) - 1)
+    h = round(max(HERO_MIN_H, block + 104))
+    top = (h - block) / 2 + 8
     base1 = top + size * 0.74
-    label_y = base1 + line_h * (len(lines) - 1) + 62
-    tag_y0 = label_y + 32
-    c = Card("hero", W, h, NAME, f"{NAME}. {LIKE_TO_DO}", t0)
+    label_y = base1 + line_h * (len(lines) - 1) + label_gap
+    sub_y = label_y + sub_gap
+    tag_y0 = (sub_y if SUBTITLE else label_y) + tag_gap
+    hero_desc = ". ".join(x.rstrip(".") for x in (NAME, SUBTITLE, LIKE_TO_DO) if x) + "."
+    c = Card("hero", W, h, NAME, hero_desc, t0)
 
     for k, ln in enumerate(lines):
         c.text(PAD - 4, base1 + line_h * k, ln, "display", size, P["text"], ls=NAME_TRACKING, anim=("rise", 0.15 + 0.12 * k))
@@ -662,11 +674,13 @@ def card_hero(t0: float) -> Card:
 
     c.add(
         f'<path d="M{PAD} {fmt(label_y - 4)}h20" stroke="{P["gold"]}" stroke-width="2.5" stroke-linecap="round" '
-        f'fill="none" pathLength="1"{c.A("draw", 0.6)}/>'
+        f'fill="none" pathLength="1"{c.A("draw", 0.55)}/>'
     )
-    c.text(PAD + 30, label_y, LIKE_TO_DO_LABEL, "mono", 11.5, P["gold_text"], ls=2, anim=("rise", 0.6))
+    c.text(PAD + 30, label_y, LIKE_TO_DO_LABEL, "mono", 11.5, P["gold_text"], ls=2, anim=("rise", 0.55))
+    if SUBTITLE:
+        c.text(PAD, sub_y, SUBTITLE, "serifi", sub_size, P["text"], anim=("rise", 0.68))
     for i, line in enumerate(tag_lines):
-        c.text(PAD, tag_y0 + 28 * i, line, "sans", 19, P["text_2"], anim=("rise", 0.75 + 0.1 * i))
+        c.text(PAD, tag_y0 + tag_lh * i, line, "grotesk", tag_size, P["text_2"], anim=("rise", 0.8 + 0.08 * i))
 
     # ASCII portrait, revealed top to bottom
     rx0, ry0 = 452, 22
@@ -979,7 +993,8 @@ def main() -> None:
     ]
 
     cards: list[tuple[Card, str | None, str, str]] = []  # card, href, width, alt
-    cards.append((card_hero(T_HERO), None, "100%", f"{NAME}. {LIKE_TO_DO}"))
+    hero_alt = ". ".join(x.rstrip(".") for x in (NAME, SUBTITLE, LIKE_TO_DO) if x) + "."
+    cards.append((card_hero(T_HERO), None, "100%", hero_alt))
     tile_size = min(fit("display", t["value"], TILE_VALUE_SIZE, TILE_W - TILE_GAP - 48, TILE_TRACKING, floor=18) for t in tiles)
     for i, spec in enumerate(tiles):
         cards.append((card_tile(f"tile-{i + 1}", spec, tile_size, T_TILES[i], L_TILES[i]), spec["href"], "32.5%", spec["alt"]))
