@@ -819,17 +819,21 @@ def card_stats(stats: dict, t0: float) -> Card:
     unit_ws = [FB.width("sansb", f[2], 14.5) + 7 if f[2] else 0 for f in figures]
     size = min(fit("display", f[1], num, colw - 30 - uw, -1.5, floor=24) for f, uw in zip(figures, unit_ws))
     for k, (label, value, unit, caption, ink) in enumerate(figures):
-        x = PAD + colw * k + (0 if k == 0 else 4)
+        col_x = PAD + colw * k
+        cx = col_x + colw / 2
         if k:
-            c.add(f'<path d="M{fmt(x - 20)} {ly - 12}V{ly + 88}" stroke="{P["line"]}" stroke-width="1"{c.A("fade", 0.2)}/>')
+            c.add(f'<path d="M{fmt(col_x)} {ly - 12}V{ly + 88}" stroke="{P["line"]}" stroke-width="1"{c.A("fade", 0.2)}/>')
         d = 0.15 + 0.07 * k
-        c.text(x, ly, label, "mono", 11, P["muted"], ls=1.8, anim=("rise", d))
-        c.text(x - 1, ly + 56, value, "display", size, ink, ls=-1.5, anim=("rise", d + 0.1))
+        c.text(cx, ly, label, "mono", 11, P["muted"], anchor="middle", ls=1.8, anim=("rise", d))
+        vw = FB.width("display", value, size, -1.5)
+        uw = FB.width("sansb", unit, 14.5) + 6 if unit else 0
+        vx = cx - (vw + uw) / 2
+        c.text(vx, ly + 56, value, "display", size, ink, ls=-1.5, anim=("rise", d + 0.1))
         if unit:
-            c.text(x + FB.width("display", value, size, -1.5) + 6, ly + 55, unit, "sansb", 14.5, P["text_2"], anim=("rise", d + 0.15))
+            c.text(vx + vw + 6, ly + 55, unit, "sansb", 14.5, P["text_2"], anim=("rise", d + 0.15))
         if ink != P["text"]:
-            shine_text(c, [(x - 1, ly + 56, value)], "display", size, -1.5, x, x + colw, L_STATS, color="#F6E3A1")
-        c.text(x, ly + 84, caption, "mono", 12, P["dim"], anim=("rise", d + 0.22))
+            shine_text(c, [(vx, ly + 56, value)], "display", size, -1.5, col_x, col_x + colw, L_STATS, color="#F6E3A1")
+        c.text(cx, ly + 84, caption, "mono", 12, P["dim"], anchor="middle", anim=("rise", d + 0.22))
 
     # ---- monthly bars: one series, one colour; the peak month is inked black
     x0, x1 = 84, W - PAD
