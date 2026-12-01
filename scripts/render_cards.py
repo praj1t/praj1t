@@ -55,8 +55,8 @@ HACKATHONS_WON = 2
 
 LINKEDIN_URL = "https://www.linkedin.com/in/prajitbalan"
 X_URL = "https://x.com/prajitbalan"
-WEBSITE_TEXT = "yourwebsite.com"  # placeholder shown under "Website"
-WEBSITE_URL = None                # set to "https://..." when the site is live; the tile links to it then
+WEBSITE_TEXT = "prajit.work"
+WEBSITE_URL = "https://prajit.work"
 
 # Palette: white, black and gold. Light cards use LIGHT, the project cards use DARK.
 GOLD = "#B8902F"  # marks and rules on white

@@ -12,7 +12,7 @@
 <br>
 <a href="https://www.linkedin.com/in/prajitbalan"><img src="cards/tile-1-e0d95383.svg" width="32.5%" alt="Prajit Balan on LinkedIn"></a>
 <a href="https://x.com/prajitbalan"><img src="cards/tile-2-d1cf91e7.svg" width="32.5%" alt="Prajit Balan on X"></a>
-<img src="cards/tile-3-af34fba0.svg" width="32.5%" alt="Prajit Balan&#x27;s website (coming soon)">
+<a href="https://prajit.work"><img src="cards/tile-3-bfa18a29.svg" width="32.5%" alt="Prajit Balan&#x27;s website"></a>
 <br>
 <img src="cards/stats-f5479777.svg" width="100%" alt="Contributions per month for the last year. Longest streak 11 days, active on 67 days. Won 2 of 2 hackathons.">
 <br>
