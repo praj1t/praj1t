@@ -8,7 +8,7 @@
 <!-- cards:start -->
 <div align="center">
 
-<img src="cards/hero-cdbbf233.svg" width="100%" alt="Prajit Balan. I like building cool stuff, trying out new technologies, and seeing how far I can take an idea.">
+<img src="cards/hero-c9a78479.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
 <br>
 <a href="https://www.linkedin.com/in/prajitbalan"><img src="cards/tile-1-e0d95383.svg" width="32.5%" alt="Prajit Balan on LinkedIn"></a>
 <a href="https://x.com/prajitbalan"><img src="cards/tile-2-d1cf91e7.svg" width="32.5%" alt="Prajit Balan on X"></a>
@@ -18,9 +18,9 @@
 <br>
 <img src="cards/projects-heading-3372ff44.svg" width="100%" alt="What I&#x27;m coding">
 <br>
-<a href="https://writeontime.ink"><img src="cards/project-neurosight-d5157609.svg" width="32.5%" alt="NeuroSight: A research prototype that brings records, timelines, assessments and trends into one workspace you can ask questions of."></a>
-<a href="https://github.com/praj1t/NavIQ"><img src="cards/project-naviq-99e57f2b.svg" width="32.5%" alt="NavIQ: Research Indian mutual funds, compare historical performance, and explore financial data to make more informed investment decisions."></a>
-<a href="https://github.com/praj1t/Callender"><img src="cards/project-callender-ca881117.svg" width="32.5%" alt="Callender: An AI voice agent that handles inbound customer calls, checks availability, and manages bookings, rescheduling, and cancellations through Google Calendar."></a>
+<a href="https://writeontime.ink"><img src="cards/project-neurosight-be8aba7a.svg" width="32.5%" alt="NeuroSight: Pulls records, timelines, assessments, and trends into one queryable workspace so you don&#x27;t have to do it all by hand."></a>
+<a href="https://github.com/praj1t/NavIQ"><img src="cards/project-naviq-f2ec4f30.svg" width="32.5%" alt="NavIQ: Find Indian mutual funds using natural language. Built for beginners, with full AMFI-backed metrics for advanced investors."></a>
+<a href="https://github.com/praj1t/Callender"><img src="cards/project-callender-fdee8316.svg" width="32.5%" alt="Callender: Inbound AI voice agent that answers phone calls, checks live availability, and manages Google Calendar bookings."></a>
 <br>
 <img src="cards/graph-d8907373.svg" width="100%" alt="Contribution graph, 279 contributions in the last year.">
 

@@ -43,10 +43,10 @@ USERNAME = os.environ.get("PROFILE_USER", "praj1t")
 NAME = "Prajit Balan"  # drawn on two lines: first word, then the rest
 NAME_TRACKING = -1.5   # letter-spacing of the name, px
 NAME_LINE_HEIGHT = 1.0  # distance between the two lines of the name, in ems
-LIKE_TO_DO_LABEL = "WHAT I LIKE TO DO"
+LIKE_TO_DO_LABEL = "ABOUT"
 LIKE_TO_DO = (
-    "I like building cool stuff, trying out new technologies, "
-    "and seeing how far I can take an idea."
+    "Computer Engineering @ University of Waterloo. "
+    "Building AI agents and full-stack systems. Currently learning inference."
 )
 
 # Hand-set numbers (GitHub can't know these).
@@ -97,14 +97,14 @@ PROJECTS_HEADING = ("What I'm ", "coding")  # the second part is set in gold
 # footer : optional; overrides the bottom line (by default: language, stars, and where the link goes)
 FEATURED = [
     {"name": "NeuroSight", "aliases": ["neurosight", "neuro-sight"], "url": "https://writeontime.ink",
-     "desc": "A research prototype that brings records, timelines, assessments and trends into one "
-             "workspace you can ask questions of."},
+     "desc": "Pulls records, timelines, assessments, and trends into one queryable workspace "
+             "so you don't have to do it all by hand."},
     {"name": "NavIQ", "aliases": ["naviq", "nav-iq"], "url": "https://github.com/praj1t/NavIQ",
-     "desc": "Research Indian mutual funds, compare historical performance, and explore financial data "
-             "to make more informed investment decisions."},
+     "desc": "Find Indian mutual funds using natural language. Built for beginners, with full "
+             "AMFI-backed metrics for advanced investors."},
     {"name": "Callender", "aliases": [], "url": "https://github.com/praj1t/Callender",
-     "desc": "An AI voice agent that handles inbound customer calls, checks availability, and manages "
-             "bookings, rescheduling, and cancellations through Google Calendar."},
+     "desc": "Inbound AI voice agent that answers phone calls, checks live availability, "
+             "and manages Google Calendar bookings."},
 ]
 
 # Portrait. The cut-out is turned into ASCII art: lit skin in gold, hair and features in black.
