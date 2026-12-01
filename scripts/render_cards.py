@@ -71,8 +71,10 @@ DARK = {
     "text": "#FFFFFF", "text_2": "#D6D2C8", "muted": "#A39E92", "dim": "#7D786E",
     "line": "#303030", "deep": "#222222", "gold": "#D8B24A", "gold_text": "#E2C468", "chip": "#141414",
 }
-# Contribution graph ramp, empty -> busiest (one hue, light to deep, like your reference).
-GOLD_RAMP = ["#EAE6DB", "#F1E2B0", "#E3C66E", "#C99C2C", "#94690B"]
+# Contribution graph: dark card, gold ramp (empty -> busiest), rolling window in weeks.
+DARK_GOLD_RAMP = ["#1F1E1C", "#42351A", "#7A5E1D", "#B8902F", "#E6C15A"]
+GRAPH_WEEKS = 26
+EXTRA_REPO_DATES: list[str] = []  # optional extra YYYY-MM-DD dates to mark with a new-repo icon
 
 # Fonts: source WOFFs live in fonts/ (SIL OFL). key -> (file, css family, weight, style)
 FONTS = {
@@ -864,8 +866,51 @@ def card_stats(stats: dict, t0: float) -> Card:
     return c
 
 
-def card_graph(stats: dict, days: list[dict], t0: float) -> Card:
+REPO_ICONS = ("spark", "bolt", "diamond", "star")
+
+
+def repo_marker_svg(kind: str, cx: float, cy: float, r: float) -> str:
+    """Crisp inline vector icon for a new-repo milestone day on the dark activity graph."""
+    s = r * 0.94
+    gold, hi = "#F2D272", "#0D0D0D"
+    if kind == "bolt":
+        pts = (
+            f"{fmt(cx + s * 0.12)},{fmt(cy - s * 0.95)} {fmt(cx - s * 0.62)},{fmt(cy + s * 0.08)} "
+            f"{fmt(cx - s * 0.04)},{fmt(cy + s * 0.08)} {fmt(cx - s * 0.18)},{fmt(cy + s * 0.95)} "
+            f"{fmt(cx + s * 0.62)},{fmt(cy - s * 0.12)} {fmt(cx + s * 0.04)},{fmt(cy - s * 0.12)}"
+        )
+        return f'<polygon points="{pts}" fill="{gold}"/>'
+    if kind == "diamond":
+        pts = (
+            f"{fmt(cx)},{fmt(cy - s * 0.88)} {fmt(cx + s * 0.82)},{fmt(cy)} "
+            f"{fmt(cx)},{fmt(cy + s * 0.88)} {fmt(cx - s * 0.82)},{fmt(cy)}"
+        )
+        return f'<polygon points="{pts}" fill="{gold}"/><circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(s * 0.24)}" fill="{hi}"/>'
+    if kind == "star":
+        pts = (
+            f"{fmt(cx)},{fmt(cy - s * 0.92)} {fmt(cx + s * 0.24)},{fmt(cy - s * 0.24)} "
+            f"{fmt(cx + s * 0.92)},{fmt(cy)} {fmt(cx + s * 0.24)},{fmt(cy + s * 0.24)} "
+            f"{fmt(cx)},{fmt(cy + s * 0.92)} {fmt(cx - s * 0.24)},{fmt(cy + s * 0.24)} "
+            f"{fmt(cx - s * 0.92)},{fmt(cy)} {fmt(cx - s * 0.24)},{fmt(cy - s * 0.24)}"
+        )
+        return f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(s * 0.92)}" fill="{gold}" fill-opacity="0.2"/><polygon points="{pts}" fill="{gold}"/>'
+    # spark: 8-point burst
+    pts = []
+    for i in range(8):
+        ang = i * math.pi / 4
+        rr = s if i % 2 == 0 else s * 0.36
+        pts.append(f"{fmt(cx + rr * math.cos(ang))},{fmt(cy + rr * math.sin(ang))}")
+    return f'<polygon points="{" ".join(pts)}" fill="{gold}"/>'
+
+
+def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card, int]:
     days = sorted(days, key=lambda d: d["date"])
+    end = dt.date.fromisoformat(days[-1]["date"])
+    end_sunday = end - dt.timedelta(days=(end.weekday() + 1) % 7)
+    start_date = end_sunday - dt.timedelta(weeks=GRAPH_WEEKS - 1)
+    days = [d for d in days if dt.date.fromisoformat(d["date"]) >= start_date]
+    recent_total = sum(d["count"] for d in days)
+
     first = dt.date.fromisoformat(days[0]["date"])
     lead = (first.weekday() + 1) % 7  # Sunday = row 0, like GitHub
     cells = [((n + lead) // 7, (n + lead) % 7, d["count"], d["date"]) for n, d in enumerate(days)]
@@ -878,51 +923,99 @@ def card_graph(stats: dict, days: list[dict], t0: float) -> Card:
         q = lambda p: nz[min(len(nz) - 1, int(p * len(nz)))]
         return 1 + (v > q(0.25)) + (v > q(0.5)) + (v > q(0.75))
 
-    P = LIGHT
-    gx0 = PAD + 30
-    pitch = (W - PAD - gx0) / ncols
-    size = pitch - 3.2
-    gy0 = 150
-    h = round(gy0 + 7 * pitch + 62)
-    desc = f"Contribution graph: {fmt_int(stats['total'])} contributions in the last year, drawn in gold."
-    c = Card("graph", W, h, "Every day of the last year", desc, t0)
+    window_dates = {iso for _, _, _, iso in cells}
+    marked_list = sorted((set(repo_dates) | set(EXTRA_REPO_DATES)) & window_dates)
+    repo_icon_map = {iso: REPO_ICONS[i % len(REPO_ICONS)] for i, iso in enumerate(marked_list)}
 
-    c.text(PAD - 1, 60, "Every day of the last year", "display", HEADING_SIZE, P["text"], ls=-0.8, anim=("rise", 0.0))
-    c.text(W - PAD, 60, "REFRESHED DAILY", "mono", 11.5, P["muted"], anchor="end", ls=2, anim=("rise", 0.1))
-    c.text(PAD, 87, f"{fmt_int(stats['total'])} contributions in the last year", "sans", 13.5, P["muted"], anim=("rise", 0.08))
+    pitch = (W - 2 * PAD) / ncols
+    r = min(pitch * 0.39, 10.6)
+    gx0 = PAD
+    gy0 = 138
+    legend_y = gy0 + 7 * pitch + 28
+    h = round(legend_y + 34)
+    desc = f"Recent activity: {fmt_int(recent_total)} contributions in the last 6 months, drawn in gold."
+    c = Card("graph", W, h, "Recent activity", desc, t0, dark=True)
+    P = c.P
 
-    last_x, seen = -99.0, None
+    c.text(PAD - 1, 56, "Recent activity", "display", HEADING_SIZE, P["text"], ls=-0.8, anim=("rise", 0.0))
+    c.text(W - PAD, 56, "REFRESHED DAILY", "mono", 11.5, P["muted"], anchor="end", ls=2, anim=("rise", 0.1))
+    c.text(PAD, 83, f"{fmt_int(recent_total)} contributions · last 6 months", "sans", 13.5, P["muted"], anim=("rise", 0.08))
+
+    # Month labels: label first Sunday of each month (skip col 0 if the next month starts on col 1)
+    month_cols: list[tuple[int, str]] = []
+    seen = None
     for col, row, _, iso in cells:
         d = dt.date.fromisoformat(iso)
         if row == 0 and (d.year, d.month) != seen:
             seen = (d.year, d.month)
-            x = gx0 + col * pitch
-            if x - last_x >= 38 and col < ncols - 2:
-                c.text(x, gy0 - 14, d.strftime("%b"), "mono", 11.5, P["dim"], anim=("fade", 0.3))
-                last_x = x
-    for r, lab in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
-        c.text(PAD, gy0 + r * pitch + size - 1.5, lab, "mono", 11, P["dim"], anim=("fade", 0.3))
+            month_cols.append((col, d.strftime("%b")))
+    if len(month_cols) >= 2 and month_cols[0][0] == 0 and month_cols[1][0] <= 1:
+        month_cols.pop(0)
+    last_x = -99.0
+    for col, mlabel in month_cols:
+        x = gx0 + col * pitch + pitch / 2
+        if x - last_x >= 34 and col < ncols - 1:
+            c.text(x, gy0 - 14, mlabel, "mono", 11.5, P["muted"], anchor="middle", anim=("fade", 0.3))
+            last_x = x
 
+    fs_1 = max(7.2, min(10.5, r * 1.02))
+    fs_2 = max(6.2, min(9.0, r * 0.85))
     for col, row, v, iso in cells:
-        x, y = gx0 + col * pitch, gy0 + row * pitch
-        c.add(
-            f'<rect x="{fmt(x)}" y="{fmt(y)}" width="{fmt(size)}" height="{fmt(size)}" rx="2.8" '
-            f'fill="{GOLD_RAMP[level(v)]}"{c.A("wave", 0.35 + col * 0.0135 + row * 0.022)}/>'
-        )
-    sweep(c, gx0 - 2, W - PAD + 2, gy0 - 2, gy0 + 7 * pitch, L_GRAPH, color=P["bg1"], opacity=0.8, band=120, clip=True)
-    tc = cells[-1]
-    pulse(c, gx0 + tc[0] * pitch + size / 2, gy0 + tc[1] * pitch + size / 2, size / 2, size * 1.5, GOLD_RAMP[4], dur=2.2, begin=1.8)
+        cx = gx0 + col * pitch + pitch / 2
+        cy = gy0 + row * pitch + pitch / 2
+        delay = 0.35 + col * 0.02 + row * 0.022
+        if iso in repo_icon_map:
+            c.add(f'<g{c.A("wave", delay)}>{repo_marker_svg(repo_icon_map[iso], cx, cy, r)}</g>')
+            continue
+        lv = level(v)
+        fill = DARK_GOLD_RAMP[lv]
+        stroke = ' stroke="#2A2825" stroke-width="0.7"' if lv == 0 else ""
+        if v > 0:
+            s = str(v)
+            fs = fs_2 if len(s) >= 2 else fs_1
+            ink = "#0D0D0D" if lv >= 3 else "#F4EFE2"
+            c.use("monob", s)
+            c.add(
+                f'<g{c.A("wave", delay)}>'
+                f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r)}" fill="{fill}"/>'
+                f'<text x="{fmt(cx)}" y="{fmt(cy + fs * 0.35)}" font-size="{fmt(fs)}" fill="{ink}" '
+                f'text-anchor="middle" class="f-monob">{esc(s)}</text></g>'
+            )
+        else:
+            c.add(
+                f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r)}" fill="{fill}"{stroke}{c.A("wave", delay)}/>'
+            )
 
-    ly = gy0 + 7 * pitch + 24
-    lx = W - PAD
-    c.text(lx, ly + 10, "more", "mono", 11.5, P["dim"], anchor="end", anim=("fade", 1.0))
-    lx -= FB.width("mono", "more", 11.5) + 8
-    for k in range(4, -1, -1):
-        lx -= size
-        c.add(f'<rect x="{fmt(lx)}" y="{fmt(ly)}" width="{fmt(size)}" height="{fmt(size)}" rx="2.8" fill="{GOLD_RAMP[k]}"{c.A("fade", 1.0)}/>')
-        lx -= 4
-    c.text(lx - 4, ly + 10, "less", "mono", 11.5, P["dim"], anchor="end", anim=("fade", 1.0))
-    return c
+    sweep(c, gx0 - 2, W - PAD + 2, gy0 - 2, gy0 + 7 * pitch, L_GRAPH, color="#FFFFFF", opacity=0.07, band=120, clip=True)
+    tc = cells[-1]
+    pulse(c, gx0 + tc[0] * pitch + pitch / 2, gy0 + tc[1] * pitch + pitch / 2, r, r * 1.9, DARK_GOLD_RAMP[4], dur=2.2, begin=1.8)
+
+    # Centered legend: Less o o o o o More   * New repo (show repo key whenever any repo is marked)
+    lr, gap = 5.5, 4.5
+    dots_w = 5 * (2 * lr) + 4 * gap
+    less_w = FB.width("mono", "Less", 11.5)
+    more_w = FB.width("mono", "More", 11.5)
+    show_repo_key = bool(repo_icon_map)
+    repo_w = FB.width("mono", "New repo", 11.5) if show_repo_key else 0
+    sep_gap = 28 if show_repo_key else 0
+    total_lw = less_w + 10 + dots_w + 10 + more_w + (sep_gap + 2 * lr + 8 + repo_w if show_repo_key else 0)
+    lx = (W - total_lw) / 2
+
+    c.text(lx, legend_y + 4, "Less", "mono", 11.5, P["dim"], anim=("fade", 1.0))
+    lx += less_w + 10
+    for k in range(5):
+        cx = lx + lr
+        stroke = ' stroke="#2A2825" stroke-width="0.7"' if k == 0 else ""
+        c.add(f'<circle cx="{fmt(cx)}" cy="{fmt(legend_y)}" r="{fmt(lr)}" fill="{DARK_GOLD_RAMP[k]}"{stroke}{c.A("fade", 1.0)}/>')
+        lx += 2 * lr + gap
+    lx = lx - gap + 10
+    c.text(lx, legend_y + 4, "More", "mono", 11.5, P["dim"], anim=("fade", 1.0))
+    if show_repo_key:
+        lx += more_w + sep_gap
+        c.add(f'<g{c.A("fade", 1.0)}>{repo_marker_svg("spark", lx + lr, legend_y, lr * 1.15)}</g>')
+        lx += 2 * lr + 8
+        c.text(lx, legend_y + 4, "New repo", "mono", 11.5, P["dim"], anim=("fade", 1.0))
+    return c, recent_total
 
 
 
@@ -1023,7 +1116,12 @@ def main() -> None:
         card = card_project(i, spec, repo, rows, t, L_PROJECTS + L_PROJECT_STEP * i)
         cards.append((card, href, "32.5%", f"{spec['name']}: {text}".strip(": ")))
         t += T_REPO_STEP
-    cards.append((card_graph(stats, days, t + 0.1), None, "100%", f"Contribution graph, {stats['total']} contributions in the last year."))
+    repo_dates = list(data["contributions"].get("repo_dates") or [])
+    for r in data.get("repos") or []:
+        if r.get("created_at"):
+            repo_dates.append(r["created_at"][:10])
+    graph_card, recent_total = card_graph(days, repo_dates, t + 0.1)
+    cards.append((graph_card, None, "100%", f"Recent activity graph, {recent_total} contributions in the last 6 months."))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     if not STATIC:

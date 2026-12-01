@@ -50,6 +50,7 @@ query($login: String!) {
         url
         stargazerCount
         forkCount
+        createdAt
         pushedAt
         primaryLanguage { name }
         repositoryTopics(first: 6) { nodes { topic { name } } }
@@ -62,6 +63,11 @@ query($login: String!) {
       contributionCalendar {
         totalContributions
         weeks { contributionDays { date contributionCount } }
+      }
+      repositoryContributions(first: 100) {
+        nodes {
+          occurredAt
+        }
       }
     }
   }
@@ -103,8 +109,12 @@ def fetch_real() -> dict:
         for week in cal["weeks"]
         for d in week["contributionDays"]
     ]
+    repo_nodes = (user["contributionsCollection"].get("repositoryContributions") or {}).get("nodes") or []
+    repo_dates = {n["occurredAt"][:10] for n in repo_nodes if n and n.get("occurredAt")}
     repos = []
     for r in user["topRepos"]["nodes"]:
+        if r.get("createdAt"):
+            repo_dates.add(r["createdAt"][:10])
         repos.append(
             {
                 "name": r["name"],
@@ -112,6 +122,7 @@ def fetch_real() -> dict:
                 "url": r["url"],
                 "stars": r["stargazerCount"],
                 "forks": r["forkCount"],
+                "created_at": r.get("createdAt"),
                 "pushed_at": r["pushedAt"],
                 "language": (r["primaryLanguage"] or {}).get("name"),
                 "topics": [t["topic"]["name"] for t in r["repositoryTopics"]["nodes"]],
@@ -131,7 +142,7 @@ def fetch_real() -> dict:
             "following": user["following"]["totalCount"],
             "public_repos": user["repositories"]["totalCount"],
         },
-        "contributions": {"total": cal["totalContributions"], "days": days},
+        "contributions": {"total": cal["totalContributions"], "days": days, "repo_dates": sorted(repo_dates)},
         "pinned": [n["name"] for n in user["pinnedItems"]["nodes"] if n],
         "repos": repos,
     }
@@ -179,7 +190,11 @@ def make_sample() -> dict:
             "following": 20,
             "public_repos": 7,
         },
-        "contributions": {"total": sum(x["count"] for x in days), "days": days},
+        "contributions": {
+            "total": sum(x["count"] for x in days),
+            "days": days,
+            "repo_dates": ["2026-07-12", "2026-09-18", "2026-11-06"],
+        },
         "pinned": [],
         "repos": [
             {
