@@ -792,7 +792,7 @@ def card_stats(stats: dict, t0: float) -> Card:
     months = stats["months"]
     vmax = max(v for _, v in months) or 1
     top, step = nice_ceiling(vmax)
-    h = 408
+    h = 384
     active, span = stats["active"], stats["span"]
     r_tot, r_act, r_span = stats["recent_total"], stats["recent_active"], stats["recent_span"]
     pct_won = round(100 * HACKATHONS_WON / HACKATHONS_ATTENDED) if HACKATHONS_ATTENDED else 0
@@ -806,10 +806,9 @@ def card_stats(stats: dict, t0: float) -> Card:
     c = Card("stats", W, h, "Contributions by month", desc, t0)
 
     c.text(PAD - 1, 60, "Contributions by month", "display", HEADING_SIZE, P["text"], ls=-0.8, anim=("rise", 0.0))
-    c.text(PAD, 87, f"{fmt_int(stats['months_total'])} in the last 12 months", "sans", 13.5, P["muted"], anim=("rise", 0.08))
 
     # ---- three figures, same weight; gold marks the one that isn't from GitHub
-    ly, num = 136, 44
+    ly, num = 112, 44
     figures = [
         ("LAST 30 DAYS", fmt_int(r_tot), "", f"{r_act} of {r_span} days", P["text"]),
         ("ACTIVE DAYS", fmt_int(active), f"of {span}", f"{plural(stats['year_total'], 'contribution')}", P["text"]),
@@ -837,7 +836,7 @@ def card_stats(stats: dict, t0: float) -> Card:
 
     # ---- monthly bars: one series, one colour; the peak month is inked black
     x0, x1 = 84, W - PAD
-    ytop, ybase = 276, 358
+    ytop, ybase = 252, 334
     slot = (x1 - x0) / 12
     bw = min(24, slot * 0.46)
     for k in range(3):
