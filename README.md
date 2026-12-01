@@ -8,13 +8,13 @@
 <!-- cards:start -->
 <div align="center">
 
-<img src="cards/hero-c6080953.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
+<img src="cards/hero-29ddaa32.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
 <br>
 <a href="https://www.linkedin.com/in/prajitbalan"><img src="cards/tile-1-e0d95383.svg" width="32.5%" alt="Prajit Balan on LinkedIn"></a>
 <a href="https://x.com/prajitbalan"><img src="cards/tile-2-d1cf91e7.svg" width="32.5%" alt="Prajit Balan on X"></a>
 <a href="https://prajit.work"><img src="cards/tile-3-bfa18a29.svg" width="32.5%" alt="Prajit Balan&#x27;s website"></a>
 <br>
-<img src="cards/stats-22b9d642.svg" width="100%" alt="Contributions per month for the last year. Longest streak 13 days, active on 69 days. Won 2 of 2 hackathons.">
+<img src="cards/stats-c1fb07e2.svg" width="100%" alt="Contributions per month for the last year. 176 in the last 30 days, active on 69 days, peak month Nov 2026 (172). Won 2 of 2 hackathons.">
 <br>
 <img src="cards/projects-heading-3372ff44.svg" width="100%" alt="What I&#x27;m coding">
 <br>

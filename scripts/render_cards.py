@@ -437,6 +437,7 @@ def contribution_stats(days: list[dict]) -> dict:
         run = run + 1 if c > 0 else 0
         longest = max(longest, run)
     year = days[-365:]  # GitHub's "last year"; the calendar can run a few days longer
+    recent = days[-30:]
     busiest = max(year, key=lambda d: (d["count"], d["date"]))
     active = sum(1 for d in year if d["count"] > 0)
     # twelve calendar months ending with the current one
@@ -454,14 +455,19 @@ def contribution_stats(days: list[dict]) -> dict:
         dd = dt.date.fromisoformat(d["date"])
         if (dd.year, dd.month) in per:
             per[(dd.year, dd.month)] += d["count"]
+    peak_k = max(keys, key=lambda k: (per[k], k))
     out = {
         "current": cur,
         "longest": longest,
         "active": active,
         "span": len(year),
+        "recent_total": sum(d["count"] for d in recent),
+        "recent_active": sum(1 for d in recent if d["count"] > 0),
+        "recent_span": len(recent),
         "year_total": sum(d["count"] for d in year),
         "months_total": 0,
         "busiest": busiest,
+        "peak_month": {"label": dt.date(*peak_k, 1).strftime("%b %Y"), "count": per[peak_k]},
         "months": [(dt.date(y, m, 1).strftime("%b"), v) for (y, m), v in per.items()],
         "total": sum(counts),
     }
@@ -787,14 +793,15 @@ def card_stats(stats: dict, t0: float) -> Card:
     vmax = max(v for _, v in months) or 1
     top, step = nice_ceiling(vmax)
     h = 408
-    cur_s, longest, active, span = stats["current"], stats["longest"], stats["active"], stats["span"]
-    bd = stats["busiest"]
+    active, span = stats["active"], stats["span"]
+    r_tot, r_act, r_span = stats["recent_total"], stats["recent_active"], stats["recent_span"]
+    pm = stats["peak_month"]
     pct_won = round(100 * HACKATHONS_WON / HACKATHONS_ATTENDED) if HACKATHONS_ATTENDED else 0
     plural = lambda n, w: f"{n} {w}" + ("" if n == 1 else "s")
     desc = (
         f"Contributions per month over the last 12 months, {fmt_int(stats['months_total'])} in total. "
-        f"Longest streak {plural(longest, 'day')}, current streak {plural(cur_s, 'day')}. "
-        f"Active on {active} of {span} days. Busiest day {fmt_date(bd['date'])} with {bd['count']}. "
+        f"Last {r_span} days: {fmt_int(r_tot)} across {r_act} active days. "
+        f"Active on {active} of {span} days. Peak month {pm['label']} with {fmt_int(pm['count'])}. "
         f"Hackathons: won {HACKATHONS_WON} of {HACKATHONS_ATTENDED}. Monthly: " + ", ".join(f"{m} {v}" for m, v in months)
     )
     c = Card("stats", W, h, "Contributions by month", desc, t0)
@@ -806,9 +813,9 @@ def card_stats(stats: dict, t0: float) -> Card:
     colw = (W - 2 * PAD) / 4
     ly, num = 136, 44
     figures = [
-        ("LONGEST STREAK", str(longest), "day" if longest == 1 else "days", f"current: {plural(cur_s, 'day')}", P["text"]),
+        ("LAST 30 DAYS", fmt_int(r_tot), "", f"{r_act} of {r_span} days", P["text"]),
         ("ACTIVE DAYS", fmt_int(active), f"of {span}", f"{plural(stats['year_total'], 'contribution')}", P["text"]),
-        ("BUSIEST DAY", fmt_date(bd["date"], with_year=False), "", plural(bd["count"], "contribution"), P["text"]),
+        ("PEAK MONTH", fmt_int(pm["count"]), "", pm["label"], P["text"]),
         ("HACKATHONS WON", f"{HACKATHONS_WON}/{HACKATHONS_ATTENDED}", "", f"{pct_won}% win rate", P["gold_text"]),
     ]
     unit_ws = [FB.width("sansb", f[2], 14.5) + 7 if f[2] else 0 for f in figures]
@@ -999,8 +1006,9 @@ def main() -> None:
     for i, spec in enumerate(tiles):
         cards.append((card_tile(f"tile-{i + 1}", spec, tile_size, T_TILES[i], L_TILES[i]), spec["href"], "32.5%", spec["alt"]))
     cards.append((card_stats(stats, T_STATS), None, "100%",
-                  f"Contributions per month for the last year. Longest streak {stats['longest']} days, "
-                  f"active on {stats['active']} days. Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."))
+                  f"Contributions per month for the last year. {stats['recent_total']} in the last 30 days, "
+                  f"active on {stats['active']} days, peak month {stats['peak_month']['label']} "
+                  f"({stats['peak_month']['count']}). Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."))
 
     # Projects: a heading, then one card each, all the same height, each linking to its url.
     featured = resolve_featured(data)
