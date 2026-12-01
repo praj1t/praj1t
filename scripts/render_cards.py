@@ -77,7 +77,7 @@ GOLD_RAMP = ["#EAE6DB", "#F1E2B0", "#E3C66E", "#C99C2C", "#94690B"]
 # Fonts: source WOFFs live in fonts/ (SIL OFL). key -> (file, css family, weight, style)
 FONTS = {
     "display": ("unbounded-latin-800-normal.woff", "PX Display", 800, "normal"),
-    "serifi": ("newsreader-latin-500-italic.woff", "PX Serif Italic", 500, "italic"),
+    "subi": ("plus-jakarta-sans-latin-500-italic.woff", "PX Sub Italic", 500, "italic"),
     "grotesk": ("space-grotesk-latin-400-normal.woff", "PX Grotesk", 400, "normal"),
     "sans": ("inter-latin-400-normal.woff", "PX Sans", 400, "normal"),
     "sansb": ("inter-latin-600-normal.woff", "PX Sans Semibold", 600, "normal"),
@@ -86,7 +86,7 @@ FONTS = {
 }
 FALLBACKS = {
     "display": "Unbounded,'Arial Black','Helvetica Neue',Arial,sans-serif",
-    "serifi": "Newsreader,Georgia,'Times New Roman',serif",
+    "subi": "'Plus Jakarta Sans',Inter,'Helvetica Neue',Arial,sans-serif",
     "grotesk": "'Space Grotesk',Inter,'Helvetica Neue',Arial,sans-serif",
     "sans": "Inter,'Helvetica Neue',Arial,sans-serif",
     "sansb": "Inter,'Helvetica Neue',Arial,sans-serif",
@@ -649,7 +649,7 @@ def card_hero(t0: float) -> Card:
     left_w = 400
     size = min(fit("display", ln, 108, left_w, NAME_TRACKING, floor=56) for ln in lines)
     line_h = size * NAME_LINE_HEIGHT
-    sub_size = fit("serifi", SUBTITLE, 18.5, left_w, 0.0, floor=14) if SUBTITLE else 0
+    sub_size = fit("subi", SUBTITLE, 17.5, left_w, 0.0, floor=13.5) if SUBTITLE else 0
     tag_size, tag_lh = 16, 23
     tag_lines = FB.wrap("grotesk", LIKE_TO_DO, tag_size, left_w, 3)
     # stack: name lines, gap, label, italic subtitle, tagline; optically centred in the card
@@ -678,7 +678,7 @@ def card_hero(t0: float) -> Card:
     )
     c.text(PAD + 30, label_y, LIKE_TO_DO_LABEL, "mono", 11.5, P["gold_text"], ls=2, anim=("rise", 0.55))
     if SUBTITLE:
-        c.text(PAD, sub_y, SUBTITLE, "serifi", sub_size, P["text"], anim=("rise", 0.68))
+        c.text(PAD, sub_y, SUBTITLE, "subi", sub_size, P["text"], anim=("rise", 0.68))
     for i, line in enumerate(tag_lines):
         c.text(PAD, tag_y0 + tag_lh * i, line, "grotesk", tag_size, P["text_2"], anim=("rise", 0.8 + 0.08 * i))
 
