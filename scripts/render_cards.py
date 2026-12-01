@@ -795,13 +795,12 @@ def card_stats(stats: dict, t0: float) -> Card:
     h = 408
     active, span = stats["active"], stats["span"]
     r_tot, r_act, r_span = stats["recent_total"], stats["recent_active"], stats["recent_span"]
-    pm = stats["peak_month"]
     pct_won = round(100 * HACKATHONS_WON / HACKATHONS_ATTENDED) if HACKATHONS_ATTENDED else 0
     plural = lambda n, w: f"{n} {w}" + ("" if n == 1 else "s")
     desc = (
         f"Contributions per month over the last 12 months, {fmt_int(stats['months_total'])} in total. "
         f"Last {r_span} days: {fmt_int(r_tot)} across {r_act} active days. "
-        f"Active on {active} of {span} days. Peak month {pm['label']} with {fmt_int(pm['count'])}. "
+        f"Active on {active} of {span} days. "
         f"Hackathons: won {HACKATHONS_WON} of {HACKATHONS_ATTENDED}. Monthly: " + ", ".join(f"{m} {v}" for m, v in months)
     )
     c = Card("stats", W, h, "Contributions by month", desc, t0)
@@ -809,15 +808,14 @@ def card_stats(stats: dict, t0: float) -> Card:
     c.text(PAD - 1, 60, "Contributions by month", "display", HEADING_SIZE, P["text"], ls=-0.8, anim=("rise", 0.0))
     c.text(PAD, 87, f"{fmt_int(stats['months_total'])} in the last 12 months", "sans", 13.5, P["muted"], anim=("rise", 0.08))
 
-    # ---- four figures, same weight; gold marks the one that isn't from GitHub
-    colw = (W - 2 * PAD) / 4
+    # ---- three figures, same weight; gold marks the one that isn't from GitHub
     ly, num = 136, 44
     figures = [
         ("LAST 30 DAYS", fmt_int(r_tot), "", f"{r_act} of {r_span} days", P["text"]),
         ("ACTIVE DAYS", fmt_int(active), f"of {span}", f"{plural(stats['year_total'], 'contribution')}", P["text"]),
-        ("PEAK MONTH", fmt_int(pm["count"]), "", pm["label"], P["text"]),
         ("HACKATHONS WON", f"{HACKATHONS_WON}/{HACKATHONS_ATTENDED}", "", f"{pct_won}% win rate", P["gold_text"]),
     ]
+    colw = (W - 2 * PAD) / len(figures)
     unit_ws = [FB.width("sansb", f[2], 14.5) + 7 if f[2] else 0 for f in figures]
     size = min(fit("display", f[1], num, colw - 30 - uw, -1.5, floor=24) for f, uw in zip(figures, unit_ws))
     for k, (label, value, unit, caption, ink) in enumerate(figures):
@@ -1007,8 +1005,7 @@ def main() -> None:
         cards.append((card_tile(f"tile-{i + 1}", spec, tile_size, T_TILES[i], L_TILES[i]), spec["href"], "32.5%", spec["alt"]))
     cards.append((card_stats(stats, T_STATS), None, "100%",
                   f"Contributions per month for the last year. {stats['recent_total']} in the last 30 days, "
-                  f"active on {stats['active']} days, peak month {stats['peak_month']['label']} "
-                  f"({stats['peak_month']['count']}). Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."))
+                  f"active on {stats['active']} days. Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."))
 
     # Projects: a heading, then one card each, all the same height, each linking to its url.
     featured = resolve_featured(data)
