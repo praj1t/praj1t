@@ -136,17 +136,15 @@ HEADING_SIZE = 24  # card titles
 # own animations are offset by this to make the page play top to bottom.
 T_HERO = 0.0
 T_TILES = [0.55, 0.7, 0.85]
-T_STATS = 1.15
-T_REPO0, T_REPO_STEP = 1.65, 0.22
+T_REPO0, T_REPO_STEP = 1.15, 0.22
 
 # Looping effects. Every card repeats on the same clock, each a little later than the one
 # above it, so the shine travels down the page again every LOOP seconds.
 LOOP = 8.0
 L_NAME, L_PORTRAIT = 1.6, 2.4
 L_TILES = [3.2, 3.4, 3.6]
-L_STATS = 4.2
-L_PROJECTS, L_PROJECT_STEP = 4.8, 0.2
-L_GRAPH = 5.8
+L_PROJECTS, L_PROJECT_STEP = 4.2, 0.2
+L_GRAPH = 5.2
 SHINE = "#E9C96B"  # the glint that crosses the name
 
 # ======================================================================================
@@ -789,83 +787,6 @@ def card_project(i: int, spec: dict, repo: dict | None, rows: int, t0: float, lo
     return c
 
 
-def card_stats(stats: dict, t0: float) -> Card:
-    P = LIGHT
-    months = stats["months"]
-    vmax = max(v for _, v in months) or 1
-    top, step = nice_ceiling(vmax)
-    h = 384
-    active, span = stats["active"], stats["span"]
-    r_tot, r_act, r_span = stats["recent_total"], stats["recent_active"], stats["recent_span"]
-    pct_won = round(100 * HACKATHONS_WON / HACKATHONS_ATTENDED) if HACKATHONS_ATTENDED else 0
-    plural = lambda n, w: f"{n} {w}" + ("" if n == 1 else "s")
-    desc = (
-        f"Contributions per month over the last 12 months, {fmt_int(stats['months_total'])} in total. "
-        f"Last {r_span} days: {fmt_int(r_tot)} across {r_act} active days. "
-        f"Active on {active} of {span} days. "
-        f"Hackathons: won {HACKATHONS_WON} of {HACKATHONS_ATTENDED}. Monthly: " + ", ".join(f"{m} {v}" for m, v in months)
-    )
-    c = Card("stats", W, h, "Contributions by month", desc, t0)
-
-    c.text(PAD - 1, 60, "Contributions by month", "display", HEADING_SIZE, P["text"], ls=-0.8, anim=("rise", 0.0))
-
-    # ---- three figures, same weight; gold marks the one that isn't from GitHub
-    ly, num = 112, 44
-    figures = [
-        ("LAST 30 DAYS", fmt_int(r_tot), "", f"{r_act} of {r_span} days", P["text"]),
-        ("ACTIVE DAYS", fmt_int(active), f"of {span}", f"{plural(stats['year_total'], 'contribution')}", P["text"]),
-        ("HACKATHONS WON", f"{HACKATHONS_WON}/{HACKATHONS_ATTENDED}", "", f"{pct_won}% win rate", P["gold_text"]),
-    ]
-    colw = (W - 2 * PAD) / len(figures)
-    unit_ws = [FB.width("sansb", f[2], 14.5) + 7 if f[2] else 0 for f in figures]
-    size = min(fit("display", f[1], num, colw - 30 - uw, -1.5, floor=24) for f, uw in zip(figures, unit_ws))
-    for k, (label, value, unit, caption, ink) in enumerate(figures):
-        col_x = PAD + colw * k
-        cx = col_x + colw / 2
-        if k:
-            c.add(f'<path d="M{fmt(col_x)} {ly - 12}V{ly + 88}" stroke="{P["line"]}" stroke-width="1"{c.A("fade", 0.2)}/>')
-        d = 0.15 + 0.07 * k
-        c.text(cx, ly, label, "mono", 11, P["muted"], anchor="middle", ls=1.8, anim=("rise", d))
-        vw = FB.width("display", value, size, -1.5)
-        uw = FB.width("sansb", unit, 14.5) + 6 if unit else 0
-        vx = cx - (vw + uw) / 2
-        c.text(vx, ly + 56, value, "display", size, ink, ls=-1.5, anim=("rise", d + 0.1))
-        if unit:
-            c.text(vx + vw + 6, ly + 55, unit, "sansb", 14.5, P["text_2"], anim=("rise", d + 0.15))
-        if ink != P["text"]:
-            shine_text(c, [(vx, ly + 56, value)], "display", size, -1.5, col_x, col_x + colw, L_STATS, color="#F6E3A1")
-        c.text(cx, ly + 84, caption, "mono", 12, P["dim"], anchor="middle", anim=("rise", d + 0.22))
-
-    # ---- monthly bars: one series, one colour; the peak month is inked black
-    x0, x1 = 84, W - PAD
-    ytop, ybase = 252, 334
-    slot = (x1 - x0) / 12
-    bw = min(24, slot * 0.46)
-    for k in range(3):
-        v = step * k
-        y = ybase - (ybase - ytop) * v / top
-        c.add(f'<path d="M{x0 - 8} {fmt(y)}H{x1}" stroke="{P["line"]}" stroke-width="1"{c.A("fade", 0.6)}/>')
-        c.text(x0 - 18, y + 4, fmt_int(v), "mono", 11.5, P["dim"], anchor="end", anim=("fade", 0.65))
-    peak_i = max(range(12), key=lambda i: (months[i][1], i))
-    labelled = {peak_i, 11}
-    bar = mix(P["bg1"], P["gold"], 0.78)
-    for i, (m, v) in enumerate(months):
-        cx_ = x0 + slot * (i + 0.5)
-        bx = cx_ - bw / 2
-        bh = max(2, (ybase - ytop) * v / top)
-        r = min(4, bh / 2)
-        yb = ybase - bh
-        d = (f"M{fmt(bx)} {ybase}V{fmt(yb + r)}Q{fmt(bx)} {fmt(yb)} {fmt(bx + r)} {fmt(yb)}"
-             f"H{fmt(bx + bw - r)}Q{fmt(bx + bw)} {fmt(yb)} {fmt(bx + bw)} {fmt(yb + r)}V{ybase}Z")
-        fill = P["line"] if v == 0 else P["text"] if i == peak_i else bar
-        c.add(f'<path d="{d}" fill="{fill}"{c.A("grow", 0.65 + 0.055 * i)}/>')
-        if i in labelled and v > 0:
-            c.text(cx_, yb - 8, fmt_int(v), "display", 14, P["text"], anchor="middle", anim=("fade", 1.3 + 0.055 * i))
-        c.text(cx_, ybase + 26, m, "mono", 12, P["muted"] if i == peak_i else P["dim"], anchor="middle", anim=("fade", 0.7 + 0.04 * i))
-    sweep(c, x0, x1, ytop - 4, ybase, L_STATS + 0.5, color=P["bg1"], opacity=0.75, band=70, clip=True)
-    return c
-
-
 REPO_ICONS = ("spark", "bolt", "diamond", "star")
 
 
@@ -903,7 +824,7 @@ def repo_marker_svg(kind: str, cx: float, cy: float, r: float) -> str:
     return f'<polygon points="{" ".join(pts)}" fill="{gold}"/>'
 
 
-def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card, int]:
+def card_graph(stats: dict, days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card, int]:
     days = sorted(days, key=lambda d: d["date"])
     end = dt.date.fromisoformat(days[-1]["date"])
     end_sunday = end - dt.timedelta(days=(end.weekday() + 1) % 7)
@@ -927,19 +848,57 @@ def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card
     marked_list = sorted((set(repo_dates) | set(EXTRA_REPO_DATES)) & window_dates)
     repo_icon_map = {iso: REPO_ICONS[i % len(REPO_ICONS)] for i, iso in enumerate(marked_list)}
 
+    active, span = stats["active"], stats["span"]
+    r_tot, r_act, r_span = stats["recent_total"], stats["recent_active"], stats["recent_span"]
+    pct_won = round(100 * HACKATHONS_WON / HACKATHONS_ATTENDED) if HACKATHONS_ATTENDED else 0
+    plural = lambda n, w: f"{n} {w}" + ("" if n == 1 else "s")
+
     pitch = (W - 2 * PAD) / ncols
     r = min(pitch * 0.39, 10.6)
     gx0 = PAD
-    gy0 = 138
+    ly = 112
+    sep_y = 220
+    gy0 = 266
     legend_y = gy0 + 7 * pitch + 28
     h = round(legend_y + 34)
-    desc = f"Recent activity: {fmt_int(recent_total)} contributions in the last 6 months, drawn in gold."
+    desc = (
+        f"Recent activity: {fmt_int(recent_total)} contributions in the last 6 months. "
+        f"Last {r_span} days: {fmt_int(r_tot)} across {r_act} active days. "
+        f"Active on {active} of {span} days. Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."
+    )
     c = Card("graph", W, h, "Recent activity", desc, t0, dark=True)
     P = c.P
 
     c.text(PAD - 1, 56, "Recent activity", "display", HEADING_SIZE, P["text"], ls=-0.8, anim=("rise", 0.0))
     c.text(W - PAD, 56, "REFRESHED DAILY", "mono", 11.5, P["muted"], anchor="end", ls=2, anim=("rise", 0.1))
-    c.text(PAD, 83, f"{fmt_int(recent_total)} contributions · last 6 months", "sans", 13.5, P["muted"], anim=("rise", 0.08))
+
+    # ---- three centered figures, same weight; gold marks the one that isn't from GitHub
+    figures = [
+        ("LAST 30 DAYS", fmt_int(r_tot), "", f"{r_act} of {r_span} days", P["text"]),
+        ("ACTIVE DAYS", fmt_int(active), f"of {span}", f"{plural(stats['year_total'], 'contribution')}", P["text"]),
+        ("HACKATHONS WON", f"{HACKATHONS_WON}/{HACKATHONS_ATTENDED}", "", f"{pct_won}% win rate", P["gold_text"]),
+    ]
+    colw = (W - 2 * PAD) / len(figures)
+    unit_ws = [FB.width("sansb", f[2], 14.5) + 7 if f[2] else 0 for f in figures]
+    size = min(fit("display", f[1], 42, colw - 30 - uw, -1.5, floor=24) for f, uw in zip(figures, unit_ws))
+    for k, (label, value, unit, caption, ink) in enumerate(figures):
+        col_x = PAD + colw * k
+        cx = col_x + colw / 2
+        if k:
+            c.add(f'<path d="M{fmt(col_x)} {ly - 12}V{ly + 82}" stroke="{P["line"]}" stroke-width="1"{c.A("fade", 0.2)}/>')
+        d = 0.12 + 0.07 * k
+        c.text(cx, ly, label, "mono", 11, P["muted"], anchor="middle", ls=1.8, anim=("rise", d))
+        vw = FB.width("display", value, size, -1.5)
+        uw = FB.width("sansb", unit, 14.5) + 6 if unit else 0
+        vx = cx - (vw + uw) / 2
+        c.text(vx, ly + 52, value, "display", size, ink, ls=-1.5, anim=("rise", d + 0.1))
+        if unit:
+            c.text(vx + vw + 6, ly + 51, unit, "sansb", 14.5, P["text_2"], anim=("rise", d + 0.15))
+        if ink != P["text"]:
+            shine_text(c, [(vx, ly + 52, value)], "display", size, -1.5, col_x, col_x + colw, L_GRAPH, color="#FFF2C2")
+        c.text(cx, ly + 79, caption, "mono", 12, P["dim"], anchor="middle", anim=("rise", d + 0.2))
+
+    c.add(f'<path d="M{PAD} {sep_y}H{W - PAD}" stroke="{P["line"]}" stroke-width="1" stroke-opacity="0.7"{c.A("fade", 0.35)}/>')
 
     # Month labels: label first Sunday of each month (skip col 0 if the next month starts on col 1)
     month_cols: list[tuple[int, str]] = []
@@ -955,7 +914,7 @@ def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card
     for col, mlabel in month_cols:
         x = gx0 + col * pitch + pitch / 2
         if x - last_x >= 34 and col < ncols - 1:
-            c.text(x, gy0 - 14, mlabel, "mono", 11.5, P["muted"], anchor="middle", anim=("fade", 0.3))
+            c.text(x, gy0 - 14, mlabel, "mono", 11.5, P["muted"], anchor="middle", anim=("fade", 0.4))
             last_x = x
 
     fs_1 = max(7.2, min(10.5, r * 1.02))
@@ -963,7 +922,7 @@ def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card
     for col, row, v, iso in cells:
         cx = gx0 + col * pitch + pitch / 2
         cy = gy0 + row * pitch + pitch / 2
-        delay = 0.35 + col * 0.02 + row * 0.022
+        delay = 0.45 + col * 0.02 + row * 0.022
         if iso in repo_icon_map:
             c.add(f'<g{c.A("wave", delay)}>{repo_marker_svg(repo_icon_map[iso], cx, cy, r)}</g>')
             continue
@@ -986,9 +945,9 @@ def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card
                 f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r)}" fill="{fill}"{stroke}{c.A("wave", delay)}/>'
             )
 
-    sweep(c, gx0 - 2, W - PAD + 2, gy0 - 2, gy0 + 7 * pitch, L_GRAPH, color="#FFFFFF", opacity=0.07, band=120, clip=True)
+    sweep(c, gx0 - 2, W - PAD + 2, gy0 - 2, gy0 + 7 * pitch, L_GRAPH + 0.5, color="#FFFFFF", opacity=0.07, band=120, clip=True)
     tc = cells[-1]
-    pulse(c, gx0 + tc[0] * pitch + pitch / 2, gy0 + tc[1] * pitch + pitch / 2, r, r * 1.9, DARK_GOLD_RAMP[4], dur=2.2, begin=1.8)
+    pulse(c, gx0 + tc[0] * pitch + pitch / 2, gy0 + tc[1] * pitch + pitch / 2, r, r * 1.9, DARK_GOLD_RAMP[4], dur=2.2, begin=1.9)
 
     # Centered legend: Less o o o o o More   * New repo (show repo key whenever any repo is marked)
     lr, gap = 5.5, 4.5
@@ -1001,20 +960,20 @@ def card_graph(days: list[dict], repo_dates: list[str], t0: float) -> tuple[Card
     total_lw = less_w + 10 + dots_w + 10 + more_w + (sep_gap + 2 * lr + 8 + repo_w if show_repo_key else 0)
     lx = (W - total_lw) / 2
 
-    c.text(lx, legend_y + 4, "Less", "mono", 11.5, P["dim"], anim=("fade", 1.0))
+    c.text(lx, legend_y + 4, "Less", "mono", 11.5, P["dim"], anim=("fade", 1.1))
     lx += less_w + 10
     for k in range(5):
         cx = lx + lr
         stroke = ' stroke="#2A2825" stroke-width="0.7"' if k == 0 else ""
-        c.add(f'<circle cx="{fmt(cx)}" cy="{fmt(legend_y)}" r="{fmt(lr)}" fill="{DARK_GOLD_RAMP[k]}"{stroke}{c.A("fade", 1.0)}/>')
+        c.add(f'<circle cx="{fmt(cx)}" cy="{fmt(legend_y)}" r="{fmt(lr)}" fill="{DARK_GOLD_RAMP[k]}"{stroke}{c.A("fade", 1.1)}/>')
         lx += 2 * lr + gap
     lx = lx - gap + 10
-    c.text(lx, legend_y + 4, "More", "mono", 11.5, P["dim"], anim=("fade", 1.0))
+    c.text(lx, legend_y + 4, "More", "mono", 11.5, P["dim"], anim=("fade", 1.1))
     if show_repo_key:
         lx += more_w + sep_gap
-        c.add(f'<g{c.A("fade", 1.0)}>{repo_marker_svg("spark", lx + lr, legend_y, lr * 1.15)}</g>')
+        c.add(f'<g{c.A("fade", 1.1)}>{repo_marker_svg("spark", lx + lr, legend_y, lr * 1.15)}</g>')
         lx += 2 * lr + 8
-        c.text(lx, legend_y + 4, "New repo", "mono", 11.5, P["dim"], anim=("fade", 1.0))
+        c.text(lx, legend_y + 4, "New repo", "mono", 11.5, P["dim"], anim=("fade", 1.1))
     return c, recent_total
 
 
@@ -1099,9 +1058,6 @@ def main() -> None:
     tile_size = min(fit("display", t["value"], TILE_VALUE_SIZE, TILE_W - TILE_GAP - 48, TILE_TRACKING, floor=18) for t in tiles)
     for i, spec in enumerate(tiles):
         cards.append((card_tile(f"tile-{i + 1}", spec, tile_size, T_TILES[i], L_TILES[i]), spec["href"], "32.5%", spec["alt"]))
-    cards.append((card_stats(stats, T_STATS), None, "100%",
-                  f"Contributions per month for the last year. {stats['recent_total']} in the last 30 days, "
-                  f"active on {stats['active']} days. Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."))
 
     # Projects: a heading, then one card each, all the same height, each linking to its url.
     featured = resolve_featured(data)
@@ -1120,8 +1076,11 @@ def main() -> None:
     for r in data.get("repos") or []:
         if r.get("created_at"):
             repo_dates.append(r["created_at"][:10])
-    graph_card, recent_total = card_graph(days, repo_dates, t + 0.1)
-    cards.append((graph_card, None, "100%", f"Recent activity graph, {recent_total} contributions in the last 6 months."))
+    graph_card, recent_total = card_graph(stats, days, repo_dates, t + 0.1)
+    cards.append((graph_card, None, "100%",
+                  f"Recent activity: {recent_total} contributions in the last 6 months, "
+                  f"{stats['recent_total']} in the last 30 days, active on {stats['active']} days. "
+                  f"Won {HACKATHONS_WON} of {HACKATHONS_ATTENDED} hackathons."))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     if not STATIC:
