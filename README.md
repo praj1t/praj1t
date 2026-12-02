@@ -8,7 +8,7 @@
 <!-- cards:start -->
 <div align="center">
 
-<img src="cards/hero-2db6fd56.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
+<img src="cards/hero-b709588c.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
 <br>
 <a href="https://www.linkedin.com/in/prajitbalan"><img src="cards/tile-1-e0d95383.svg" width="32.5%" alt="Prajit Balan on LinkedIn"></a>
 <a href="https://x.com/prajitbalan"><img src="cards/tile-2-d1cf91e7.svg" width="32.5%" alt="Prajit Balan on X"></a>
