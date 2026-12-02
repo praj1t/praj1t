@@ -555,11 +555,10 @@ ASCII_RAMP = " .:-=+*#%@"  # light -> dense
 
 
 def portrait_rows(region_w: float, region_h: float, fs: float):
-    """Turn assets/portrait.png into ASCII rows: [(row, first_col, [[is_gold, text], ...]), ...].
+    """Turn assets/portrait.png into pure black-and-white ASCII rows: [(row, first_col, text), ...].
 
-    Returns None when there is no portrait. The face is toned on its own scale so it uses the
-    whole character ramp: lit skin is drawn in gold, shadows and features (eyes, brows, beard)
-    in black, so the face reads clearly at small sizes.
+    Returns None when there is no portrait. Face and hair/jacket are toned on their own scales so
+    eyes, brows, beard, and curls all read crisply in pure monochrome ink.
     """
     path = ROOT / "assets" / PORTRAIT_FILE
     if not path.exists():
@@ -600,7 +599,7 @@ def portrait_rows(region_w: float, region_h: float, fs: float):
         return v[int((len(v) - 1) * lo_p)], v[int((len(v) - 1) * hi_p)]
 
     s_lo, s_hi = spread((lum[r][c] for r in range(rows) for c in range(cols) if skin[r][c]), 0.04, 0.985)
-    # hair and shirt get their own scale too, so curls keep some texture instead of going flat
+    # hair and jacket get their own scale too, so curls keep texture instead of going flat
     h_lo, h_hi = spread((lum[r][c] for r in range(rows) for c in range(cols) if al[c, r] >= 200 and not face[r][c]), 0.05, 0.97)
 
     out = []
@@ -610,33 +609,25 @@ def portrait_rows(region_w: float, region_h: float, fs: float):
         for c in range(cols):
             A = al[c, r]
             if A < 80:
-                row.append((False, " "))
+                row.append(" ")
                 continue
             edge = min(1.0, (A / 255) ** 1.4)
             if face[r][c]:
                 t = min(1.0, max(0.0, (lum[r][c] - s_lo) / max(1e-6, s_hi - s_lo)))  # 0 shadow .. 1 highlight
-                if t < PORTRAIT_FEATURE_CUT:  # eyes, brows, beard, deep shadow: black ink
-                    dark = 0.5 + 0.5 * (1 - t / PORTRAIT_FEATURE_CUT)
-                    gold = False
-                else:  # lit skin: gold, never fainter than a mid-weight glyph
+                if t < PORTRAIT_FEATURE_CUT:  # eyes, brows, beard, deep shadow: dense black ink
+                    dark = 0.58 + 0.42 * (1 - t / PORTRAIT_FEATURE_CUT)
+                else:  # lit skin: lighter monochrome shading so features pop clearly
                     u = (t - PORTRAIT_FEATURE_CUT) / (1 - PORTRAIT_FEATURE_CUT)
-                    dark = 0.8 - 0.5 * (u ** 0.8)
-                    gold = True
-            else:  # hair and shirt: black, lighter glyphs on the highlights
+                    dark = 0.62 - 0.46 * (u ** 0.85)
+            else:  # hair and jacket: dark ink, lighter glyphs on curl highlights
                 t = min(1.0, max(0.0, (lum[r][c] - h_lo) / max(1e-6, h_hi - h_lo)))
-                dark, gold = 1.0 - 0.55 * t, False
+                dark = 1.0 - 0.55 * t
             dark *= edge
-            row.append((gold, ASCII_RAMP[1 + min(n - 1, int(dark * n + 0.5))]))
-        inked = [i for i, (_, ch) in enumerate(row) if ch != " "]
+            row.append(ASCII_RAMP[1 + min(n - 1, int(dark * n + 0.5))])
+        inked = [i for i, ch in enumerate(row) if ch != " "]
         if not inked:
             continue
-        runs: list[list] = []
-        for gold, ch in row[inked[0]: inked[-1] + 1]:
-            if runs and runs[-1][0] == gold:
-                runs[-1][1] += ch
-            else:
-                runs.append([gold, ch])
-        out.append((r, inked[0], runs))
+        out.append((r, inked[0], "".join(row[inked[0]: inked[-1] + 1])))
     return out, cols, rows, cell_w, cell_h
 
 
@@ -688,27 +679,64 @@ def card_hero(t0: float) -> Card:
     for i, line in enumerate(tag_lines):
         c.text(PAD, tag_y0 + tag_lh * i, line, "grotesk", tag_size, P["text_2"], anim=("rise", 0.8 + 0.08 * i))
 
-    # ASCII portrait, revealed top to bottom
-    rx0, ry0 = 452, 22
-    art = portrait_rows(W - 28 - rx0, h - 2 * ry0, PORTRAIT_ASCII_SIZE)
+    # Pure B&W ASCII face scan, revealed top to bottom with viewfinder brackets & gold scanline
+    rx0, ry0 = 462, 26
+    art = portrait_rows(W - 34 - rx0, h - 2 * ry0, PORTRAIT_ASCII_SIZE)
     if art:
         rows_, cols, nrows, cw, ch = art
-        x_off = rx0 + (W - 28 - rx0 - cols * cw) / 2
-        y_off = ry0 + (h - 2 * ry0 - nrows * ch) / 2
+        pw, ph = cols * cw, nrows * ch
+        x_off = rx0 + (W - 34 - rx0 - pw) / 2
+        y_off = ry0 + (h - 2 * ry0 - ph) / 2
         c.use("monob", ASCII_RAMP)
-        for r, first_col, runs in rows_:
-            spans = "".join(
-                f'<tspan fill="{PORTRAIT_GOLD if gold else P["text"]}">{text}</tspan>' for gold, text in runs
-            )
+        for r, first_col, text in rows_:
             c.add(
                 f'<text x="{fmt(x_off + first_col * cw)}" y="{fmt(y_off + (r + 1) * ch - ch * 0.2)}" '
-                f'font-size="{fmt(PORTRAIT_ASCII_SIZE)}" xml:space="preserve" '
+                f'font-size="{fmt(PORTRAIT_ASCII_SIZE)}" fill="{P["text"]}" xml:space="preserve" '
                 # pin each row's width: browsers round glyph advances at tiny sizes, which would shear the picture
-                f'textLength="{fmt(sum(len(t) for _, t in runs) * cw)}" lengthAdjust="spacing"'
-                f'{c.A("fade", 0.4 + r * 0.011, extra_class="f-monob pre")}>{spans}</text>'
+                f'textLength="{fmt(len(text) * cw)}" lengthAdjust="spacing"'
+                f'{c.A("fade", 0.35 + r * 0.01, extra_class="f-monob pre")}>{esc(text)}</text>'
             )
-        sweep(c, x_off - 6, x_off + cols * cw + 6, y_off, y_off + nrows * ch, L_PORTRAIT,
-              color=P["bg1"], opacity=0.6, band=90, clip=True)
+        # Minimalist gold viewfinder corner brackets around the face scan
+        fx0, fy0, fx1, fy1 = x_off - 10, y_off - 6, x_off + pw + 10, y_off + ph + 4
+        bl = 14
+        c.add(
+            f'<g stroke="{P["gold"]}" stroke-width="1.6" fill="none" stroke-linecap="square" opacity="0.78"{c.A("fade", 0.45)}>'
+            f'<path d="M{fmt(fx0)} {fmt(fy0 + bl)}V{fmt(fy0)}H{fmt(fx0 + bl)}"/>'
+            f'<path d="M{fmt(fx1 - bl)} {fmt(fy0)}H{fmt(fx1)}V{fmt(fy0 + bl)}"/>'
+            f'<path d="M{fmt(fx0)} {fmt(fy1 - bl)}V{fmt(fy1)}H{fmt(fx0 + bl)}"/>'
+            f'<path d="M{fmt(fx1 - bl)} {fmt(fy1)}H{fmt(fx1)}V{fmt(fy1 - bl)}"/>'
+            "</g>"
+        )
+        # Gold biometric scanline beam (glides smoothly down the face on a loop in live mode)
+        c.defs.append(
+            '<linearGradient id="scanbeam" x1="0" y1="0" x2="0" y2="1">'
+            f'<stop offset="0" stop-color="{P["gold"]}" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="{P["gold"]}" stop-opacity="0.18"/>'
+            "</linearGradient>"
+            f'<clipPath id="scanclip"><rect x="{fmt(fx0)}" y="{fmt(fy0)}" width="{fmt(fx1 - fx0)}" height="{fmt(fy1 - fy0)}"/></clipPath>'
+        )
+        beam_w = fx1 - fx0 - 4
+        if STATIC:
+            by = fy0 + (fy1 - fy0) * 0.44
+            c.add(
+                f'<g clip-path="url(#scanclip)">'
+                f'<rect x="{fmt(fx0 + 2)}" y="{fmt(by - 24)}" width="{fmt(beam_w)}" height="24" fill="url(#scanbeam)"/>'
+                f'<line x1="{fmt(fx0 + 2)}" y1="{fmt(by)}" x2="{fmt(fx1 - 2)}" y2="{fmt(by)}" '
+                f'stroke="{P["gold"]}" stroke-width="1.3" opacity="0.7"/></g>'
+            )
+        else:
+            start_y, end_y = fy0 - 4, fy1 + 28
+            c.motion(
+                f'<g clip-path="url(#scanclip)">'
+                f'<g transform="translate(0 {fmt(start_y)})">'
+                f'<rect x="{fmt(fx0 + 2)}" y="-24" width="{fmt(beam_w)}" height="24" fill="url(#scanbeam)"/>'
+                f'<line x1="{fmt(fx0 + 2)}" y1="0" x2="{fmt(fx1 - 2)}" y2="0" '
+                f'stroke="{P["gold"]}" stroke-width="1.3" opacity="0.72"/>'
+                f'<animateTransform attributeName="transform" type="translate" '
+                f'values="0 {fmt(start_y)};0 {fmt(end_y)};0 {fmt(end_y)}" '
+                f'keyTimes="0;.34;1" dur="{fmt(LOOP)}s" begin="{fmt(L_PORTRAIT)}s" repeatCount="indefinite"/>'
+                "</g></g>"
+            )
     return c
 
 
