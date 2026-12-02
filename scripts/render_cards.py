@@ -97,7 +97,7 @@ FALLBACKS = {
 }
 
 # The projects row: a heading, then one card per project, all drawn the same way.
-PROJECTS_HEADING = ("What I'm ", "coding")  # the second part is set in gold
+PROJECTS_HEADING = ("Featured ", "projects")  # the second part is set in gold
 # name : title on the card            desc: one or two sentences (falls back to the repo's description)
 # url  : where a click on the card goes
 # aliases: other spellings of the repo name, used to pick up its language and stars from data/github.json
