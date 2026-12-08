@@ -19,13 +19,14 @@ Output: cards/*.svg and the block between the cards markers in README.md
 from __future__ import annotations
 
 import base64
-import colorsys
 import datetime as dt
 import hashlib
 import html
+import io
 import json
 import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -114,12 +115,10 @@ FEATURED = [
              "and manages Google Calendar bookings."},
 ]
 
-# Portrait. The cut-out is turned into ASCII art: lit skin in gold, hair and features in black.
+# Portrait. The cut-out is turned into a 3D dot-matrix particle cloud on the dark cosmic hero.
 PORTRAIT_FILE = "portrait.png"
-PORTRAIT_ASCII_SIZE = 4.0    # font size in px: smaller = finer
-PORTRAIT_GOLD = "#A07A30"    # the tone of the lit skin: a muted bronze, not yellow
-PORTRAIT_FEATURE_CUT = 0.30  # 0..1: skin darker than this is drawn black (raise for heavier features)
-PORTRAIT_SHARPEN = 120       # unsharp-mask strength, percent
+PORTRAIT_DOT_STEP = 4.5      # spacing between particle dots, px (smaller = denser)
+PORTRAIT_SHARPEN = 135       # unsharp-mask strength, percent
 HERO_MIN_H = 400
 
 # Layout. Cards are drawn 840 wide: about the width of a profile README at 100%.
@@ -550,94 +549,147 @@ def shine_text(card: Card, lines: list[tuple[float, float, str]], font: str, siz
     ))
 
 
-# ------------------------------------------------------------------------- ASCII portrait
-ASCII_RAMP = " .:-=+*#%@"  # light -> dense
+# ------------------------------------------------------------------------- particle portrait
+def portrait_particle_png(target_h: int = 500, step: float = PORTRAIT_DOT_STEP, seed: int = 19) -> tuple[int, int, str] | None:
+    """Turn assets/portrait.png into a 3D dot-matrix particle-cloud PNG (base64 data URI).
 
-
-def portrait_rows(region_w: float, region_h: float, fs: float):
-    """Turn assets/portrait.png into ASCII rows: [(row, first_col, [[is_gold, text], ...]), ...].
-
-    Returns None when there is no portrait. The face is toned on its own scale so it uses the
-    whole character ramp: lit skin is drawn in gold, shadows and features (eyes, brows, beard)
-    in black, so the face reads clearly at small sizes.
+    Preserves the real photo's warm skin & hair tones on a dark cosmic card, lifts deep hair/shirt
+    dots so curls stay textured, adds subtle rim-light particles along the hair contour, and
+    scatters/dissolves dots cleanly at the bottom edge.
     """
     path = ROOT / "assets" / PORTRAIT_FILE
     if not path.exists():
         return None
     try:
-        from PIL import Image, ImageFilter
+        from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
     except ImportError:
         print("  warning: Pillow missing, skipping portrait", file=sys.stderr)
         return None
+
+    rng = random.Random(seed)
     im = Image.open(path).convert("RGBA")
-    im = im.crop(im.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox())
-    cell_w, cell_h = fs * 0.6, fs  # JetBrains Mono advance is 0.6em
-    scale = min(region_w / im.width, region_h / im.height)
-    cols, rows = int(im.width * scale / cell_w), int(im.height * scale / cell_h)
-    # sharpen at 3x the grid, then average down: edges of the eye, nose and mouth survive
-    big = im.resize((cols * 3, rows * 3), Image.LANCZOS)
-    sharp = big.convert("RGB").filter(ImageFilter.UnsharpMask(radius=3, percent=PORTRAIT_SHARPEN, threshold=2))
-    px = sharp.resize((cols, rows), Image.BOX).load()
-    al = big.getchannel("A").resize((cols, rows), Image.BOX).load()
+    bbox = im.getchannel("A").point(lambda a: 255 if a > 25 else 0).getbbox()
+    if bbox:
+        im = im.crop(bbox)
 
-    def is_skin(R, G, B):
-        h_, s_, v_ = colorsys.rgb_to_hsv(R / 255, G / 255, B / 255)
-        return (h_ < 0.12 or h_ > 0.96) and 0.18 < s_ < 0.85 and v_ > 0.26
+    rgb = im.convert("RGB")
+    rgb = rgb.filter(ImageFilter.UnsharpMask(radius=2.0, percent=PORTRAIT_SHARPEN, threshold=2))
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.12)
+    rgb = ImageEnhance.Color(rgb).enhance(1.08)
+    im = Image.merge("RGBA", (*rgb.split(), im.getchannel("A")))
 
-    lum = [[(0.299 * px[c, r][0] + 0.587 * px[c, r][1] + 0.114 * px[c, r][2]) / 255 for c in range(cols)] for r in range(rows)]
-    skin = [[al[c, r] >= 80 and is_skin(*px[c, r]) for c in range(cols)] for r in range(rows)]
-    # the face region: skin cells plus the dark features enclosed by them (grown by a few cells)
-    grow = max(2, cols // 40)
-    face = [[False] * cols for _ in range(rows)]
-    for r in range(rows):
-        for c in range(cols):
-            if skin[r][c]:
-                for rr in range(max(0, r - grow), min(rows, r + grow + 1)):
-                    for cc in range(max(0, c - grow), min(cols, c + grow + 1)):
-                        face[rr][cc] = True
-    def spread(values, lo_p, hi_p):
-        v = sorted(values) or [0.0, 1.0]
-        return v[int((len(v) - 1) * lo_p)], v[int((len(v) - 1) * hi_p)]
+    scale = target_h / im.height
+    w, h = int(im.width * scale), target_h
+    pad_x, pad_top, pad_bot = 16, 16, 24
+    cw, ch = w + 2 * pad_x, h + pad_top + pad_bot
 
-    s_lo, s_hi = spread((lum[r][c] for r in range(rows) for c in range(cols) if skin[r][c]), 0.04, 0.985)
-    # hair and shirt get their own scale too, so curls keep some texture instead of going flat
-    h_lo, h_hi = spread((lum[r][c] for r in range(rows) for c in range(cols) if al[c, r] >= 200 and not face[r][c]), 0.05, 0.97)
+    im_s = im.resize((w, h), Image.LANCZOS)
+    px = im_s.load()
+    ab_px = im_s.getchannel("A").filter(ImageFilter.GaussianBlur(radius=3.5)).load()
 
-    out = []
-    n = len(ASCII_RAMP) - 1
-    for r in range(rows):
-        row = []
-        for c in range(cols):
-            A = al[c, r]
-            if A < 80:
-                row.append((False, " "))
+    # 2x supersampled dot drawing for smooth anti-aliased circles
+    S = 2
+    canvas = Image.new("RGBA", (cw * S, ch * S), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    cols, rows = int(w / step), int(h / step)
+
+    for row in range(rows):
+        fy = (row + 0.5) * step
+        iy = min(h - 1, int(fy))
+        bot_frac = (fy - h * 0.78) / (h * 0.22) if fy > h * 0.78 else 0.0
+        for col in range(cols):
+            fx = (col + 0.5) * step
+            ix = min(w - 1, int(fx))
+            r, g, b, a = px[ix, iy]
+            if a < 55:
                 continue
-            edge = min(1.0, (A / 255) ** 1.4)
-            if face[r][c]:
-                t = min(1.0, max(0.0, (lum[r][c] - s_lo) / max(1e-6, s_hi - s_lo)))  # 0 shadow .. 1 highlight
-                if t < PORTRAIT_FEATURE_CUT:  # eyes, brows, beard, deep shadow: black ink
-                    dark = 0.5 + 0.5 * (1 - t / PORTRAIT_FEATURE_CUT)
-                    gold = False
-                else:  # lit skin: gold, never fainter than a mid-weight glyph
-                    u = (t - PORTRAIT_FEATURE_CUT) / (1 - PORTRAIT_FEATURE_CUT)
-                    dark = 0.8 - 0.5 * (u ** 0.8)
-                    gold = True
-            else:  # hair and shirt: black, lighter glyphs on the highlights
-                t = min(1.0, max(0.0, (lum[r][c] - h_lo) / max(1e-6, h_hi - h_lo)))
-                dark, gold = 1.0 - 0.55 * t, False
-            dark *= edge
-            row.append((gold, ASCII_RAMP[1 + min(n - 1, int(dark * n + 0.5))]))
-        inked = [i for i, (_, ch) in enumerate(row) if ch != " "]
-        if not inked:
-            continue
-        runs: list[list] = []
-        for gold, ch in row[inked[0]: inked[-1] + 1]:
-            if runs and runs[-1][0] == gold:
-                runs[-1][1] += ch
-            else:
-                runs.append([gold, ch])
-        out.append((r, inked[0], runs))
-    return out, cols, rows, cell_w, cell_h
+            if bot_frac > 0 and rng.random() > max(0.0, (1.0 - bot_frac) ** 1.35):
+                continue
+
+            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            if lum < 0.22:
+                lift = 36 + int(lum * 85)
+                r, g, b = max(r, lift + 4), max(g, lift + 1), max(b, lift - 2)
+
+            if fy < h * 0.65 and ab_px[ix, iy] < 195 and a > 120 and rng.random() < 0.42:
+                boost = rng.uniform(1.55, 2.2)
+                r = min(245, int(r * boost + 45))
+                g = min(232, int(g * boost + 38))
+                b = min(215, int(b * boost + 28))
+
+            jx = rng.uniform(-0.22, 0.22) * step
+            jy = rng.uniform(-0.22, 0.22) * step
+            if bot_frac > 0:
+                jy += rng.uniform(0.0, bot_frac * 18.0)
+                jx += rng.uniform(-bot_frac * 5.0, bot_frac * 5.0)
+
+            cx, cy = (pad_x + fx + jx) * S, (pad_top + fy + jy) * S
+            base_r = step * (0.31 + 0.13 * min(1.0, lum * 1.15))
+            if bot_frac > 0:
+                base_r *= rng.uniform(0.65, 1.05)
+            rad = max(1.1, base_r) * S
+            dot_a = int(min(255, a * (0.78 + 0.22 * lum)))
+            draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(r, g, b, dot_a))
+
+    for _ in range(28):
+        ax = rng.uniform(pad_x * 0.5, cw - pad_x * 0.5) * S
+        ay = rng.uniform(pad_top * 0.5, ch - pad_bot * 0.5) * S
+        ar = rng.uniform(0.8, 1.5) * S
+        draw.ellipse((ax - ar, ay - ar, ax + ar, ay + ar), fill=(235, 224, 198, rng.randint(55, 145)))
+
+    final = canvas.resize((cw, ch), Image.LANCZOS)
+    # Quantize to 128 RGBA colors to keep hero.svg lightweight (~100 KB) while staying crisp
+    final = final.quantize(colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    buf = io.BytesIO()
+    final.save(buf, format="PNG", optimize=True)
+    return cw, ch, base64.b64encode(buf.getvalue()).decode()
+
+
+def cosmic_floor_grid(x0: float, y1: float, x1: float, horizon_y: float, vp_x: float) -> str:
+    """Subtle receding 3D perspective grid across the bottom of the dark cosmic hero."""
+    parts = []
+    for k in range(1, 8):
+        t = (k / 7.0) ** 1.85
+        y = horizon_y + (y1 - horizon_y) * t
+        parts.append(
+            f'<line x1="{fmt(x0)}" y1="{fmt(y)}" x2="{fmt(x1)}" y2="{fmt(y)}" '
+            f'stroke="#FFFFFF" stroke-width="0.7" stroke-opacity="{0.03 + 0.09 * t:.3f}"/>'
+        )
+    for i in range(-10, 11):
+        bx = vp_x + i * 74
+        parts.append(
+            f'<line x1="{fmt(vp_x)}" y1="{fmt(horizon_y)}" x2="{fmt(bx)}" y2="{fmt(y1)}" '
+            f'stroke="#FFFFFF" stroke-width="0.7" stroke-opacity="0.07"/>'
+        )
+    return "".join(parts)
+
+
+def add_cosmic_stars(c: Card, x0: float, y0: float, x1: float, y1: float, count: int = 42, seed: int = 7) -> None:
+    """Sparse cosmic starfield; a subset softly twinkles in live mode."""
+    rng = random.Random(seed)
+    static_stars, motion_stars = [], []
+    for idx in range(count):
+        sx = rng.uniform(x0 + 10, x1 - 10)
+        sy = rng.uniform(y0 + 10, y1 - 10)
+        sr = rng.choice([0.7, 0.9, 1.1, 1.35])
+        op = rng.uniform(0.18, 0.7)
+        col = rng.choice(["#FFFFFF", "#FFFFFF", "#F3D98B", "#C8D4FF"])
+        if not STATIC and idx % 3 == 0:
+            lo = max(0.08, op * 0.25)
+            hi = min(0.95, op * 1.35)
+            dur = rng.uniform(3.2, 6.4)
+            beg = rng.uniform(0.0, dur)
+            motion_stars.append(
+                f'<circle cx="{fmt(sx)}" cy="{fmt(sy)}" r="{fmt(sr)}" fill="{col}" opacity="{op:.2f}">'
+                f'<animate attributeName="opacity" values="{lo:.2f};{hi:.2f};{lo:.2f}" '
+                f'dur="{dur:.2f}s" begin="{beg:.2f}s" repeatCount="indefinite"/></circle>'
+            )
+        else:
+            static_stars.append(f'<circle cx="{fmt(sx)}" cy="{fmt(sy)}" r="{fmt(sr)}" fill="{col}" fill-opacity="{op:.2f}"/>')
+    if static_stars:
+        c.add(f'<g{c.A("fade", 0.25)}>{"".join(static_stars)}</g>')
+    if motion_stars:
+        c.motion("".join(motion_stars))
 
 
 # ================================================================================ CARDS
@@ -649,7 +701,6 @@ def fit(font: str, s: str, size: float, maxw: float, ls: float = 0.0, floor: flo
 
 
 def card_hero(t0: float) -> Card:
-    P = LIGHT
     parts = NAME.split()
     lines = [parts[0], " ".join(parts[1:])] if len(parts) > 1 else [NAME]
     left_w = 400
@@ -671,7 +722,42 @@ def card_hero(t0: float) -> Card:
     sub_y = label_y + sub_gap
     tag_y0 = (sub_y if SUBTITLE else label_y) + tag_gap
     hero_desc = ". ".join(x.rstrip(".") for x in (NAME, SUBTITLE, LIKE_TO_DO) if x) + "."
-    c = Card("hero", W, h, NAME, hero_desc, t0)
+    c = Card("hero", W, h, NAME, hero_desc, t0, dark=True)
+    P = c.P
+
+    # Dark cosmic backdrop, subtle 3D perspective floor grid, and twinkling starfield
+    c.defs.append(
+        '<radialGradient id="cosm" cx="74%" cy="46%" r="65%">'
+        '<stop offset="0" stop-color="#17161B"/>'
+        '<stop offset="0.6" stop-color="#0D0D10"/>'
+        '<stop offset="1" stop-color="#070709"/>'
+        "</radialGradient>"
+        '<linearGradient id="floorfade" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#0B0B0D" stop-opacity="1"/>'
+        '<stop offset="0.45" stop-color="#0B0B0D" stop-opacity="0"/>'
+        "</linearGradient>"
+    )
+    c.add(f'<rect x="0" y="0" width="{W}" height="{h}" fill="url(#cosm)"/>')
+    horizon_y = h * 0.62
+    c.add(f'<g{c.A("fade", 0.2)}>{cosmic_floor_grid(0, h, W, horizon_y, W * 0.72)}</g>')
+    c.add(f'<rect x="0" y="{fmt(horizon_y - 2)}" width="{W}" height="{fmt((h - horizon_y) * 0.5)}" fill="url(#floorfade)"/>')
+    add_cosmic_stars(c, 0, 0, W, horizon_y + 20, count=42, seed=7)
+
+    # Particle-cloud portrait on the right, flush near the bottom edge
+    art = portrait_particle_png()
+    if art:
+        pw, ph, b64 = art
+        rx0, ry0 = 436, 12
+        rw, rh = W - 14 - rx0, h - ry0
+        scale = min(rw / pw, rh / ph)
+        dw, dh = pw * scale, ph * scale
+        dx = rx0 + (rw - dw) / 2
+        dy = h - dh + 4
+        c.add(
+            f'<image href="data:image/png;base64,{b64}" x="{fmt(dx)}" y="{fmt(dy)}" '
+            f'width="{fmt(dw)}" height="{fmt(dh)}"{c.A("fade", 0.35)}/>'
+        )
+        sweep(c, dx, dx + dw, dy, dy + dh, L_PORTRAIT, color="#FFFFFF", opacity=0.07, band=90, clip=True)
 
     for k, ln in enumerate(lines):
         c.text(PAD - 4, base1 + line_h * k, ln, "display", size, P["text"], ls=NAME_TRACKING, anim=("rise", 0.15 + 0.12 * k))
@@ -687,28 +773,6 @@ def card_hero(t0: float) -> Card:
         c.text(PAD, sub_y, SUBTITLE, "subi", sub_size, P["text"], anim=("rise", 0.68))
     for i, line in enumerate(tag_lines):
         c.text(PAD, tag_y0 + tag_lh * i, line, "grotesk", tag_size, P["text_2"], anim=("rise", 0.8 + 0.08 * i))
-
-    # ASCII portrait, revealed top to bottom
-    rx0, ry0 = 452, 22
-    art = portrait_rows(W - 28 - rx0, h - 2 * ry0, PORTRAIT_ASCII_SIZE)
-    if art:
-        rows_, cols, nrows, cw, ch = art
-        x_off = rx0 + (W - 28 - rx0 - cols * cw) / 2
-        y_off = ry0 + (h - 2 * ry0 - nrows * ch) / 2
-        c.use("monob", ASCII_RAMP)
-        for r, first_col, runs in rows_:
-            spans = "".join(
-                f'<tspan fill="{PORTRAIT_GOLD if gold else P["text"]}">{text}</tspan>' for gold, text in runs
-            )
-            c.add(
-                f'<text x="{fmt(x_off + first_col * cw)}" y="{fmt(y_off + (r + 1) * ch - ch * 0.2)}" '
-                f'font-size="{fmt(PORTRAIT_ASCII_SIZE)}" xml:space="preserve" '
-                # pin each row's width: browsers round glyph advances at tiny sizes, which would shear the picture
-                f'textLength="{fmt(sum(len(t) for _, t in runs) * cw)}" lengthAdjust="spacing"'
-                f'{c.A("fade", 0.4 + r * 0.011, extra_class="f-monob pre")}>{spans}</text>'
-            )
-        sweep(c, x_off - 6, x_off + cols * cw + 6, y_off, y_off + nrows * ch, L_PORTRAIT,
-              color=P["bg1"], opacity=0.6, band=90, clip=True)
     return c
 
 
