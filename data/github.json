@@ -1,6 +1,6 @@
 {
  "sample": false,
- "generated_at": "2026-12-13T19:54:05Z",
+ "generated_at": "2026-12-14T22:31:15Z",
  "profile": {
   "login": "praj1t",
   "name": "Prajit",
@@ -10,7 +10,7 @@
   "public_repos": 3
  },
  "contributions": {
-  "total": 535,
+  "total": 604,
   "days": [
    {
     "date": "2025-12-14",
@@ -1470,7 +1470,11 @@
    },
    {
     "date": "2026-12-13",
-    "count": 0
+    "count": 54
+   },
+   {
+    "date": "2026-12-14",
+    "count": 15
    }
   ],
   "repo_dates": [
@@ -1482,13 +1486,30 @@
  "pinned": [],
  "repos": [
   {
+   "name": "Callender",
+   "description": "Real-time AI voice scheduling agent built with Vapi, FastAPI, LangGraph and Google Calendar for natural appointment booking, rescheduling and cancellation.",
+   "url": "https://github.com/praj1t/Callender",
+   "stars": 0,
+   "forks": 0,
+   "created_at": "2026-09-18T02:37:30Z",
+   "pushed_at": "2026-12-14T08:41:14Z",
+   "language": "Python",
+   "topics": [],
+   "languages": [
+    {
+     "name": "Python",
+     "size": 31221
+    }
+   ]
+  },
+  {
    "name": "praj1t",
    "description": null,
    "url": "https://github.com/praj1t/praj1t",
    "stars": 0,
    "forks": 0,
    "created_at": "2026-11-11T06:00:22Z",
-   "pushed_at": "2026-12-12T20:42:11Z",
+   "pushed_at": "2026-12-13T19:54:10Z",
    "language": "Python",
    "topics": [],
    "languages": [
@@ -1516,23 +1537,6 @@
     {
      "name": "Mako",
      "size": 704
-    }
-   ]
-  },
-  {
-   "name": "Callender",
-   "description": "Real-time AI voice scheduling agent built with Vapi, FastAPI, LangGraph and Google Calendar for natural appointment booking, rescheduling and cancellation.",
-   "url": "https://github.com/praj1t/Callender",
-   "stars": 0,
-   "forks": 0,
-   "created_at": "2026-09-18T02:37:30Z",
-   "pushed_at": "2026-09-18T03:35:58Z",
-   "language": "Python",
-   "topics": [],
-   "languages": [
-    {
-     "name": "Python",
-     "size": 21281
     }
    ]
   }
