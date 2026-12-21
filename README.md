@@ -20,7 +20,7 @@
 <a href="https://github.com/praj1t/NavIQ"><img src="cards/project-naviq-0c3715e8.svg" width="32.5%" alt="NavIQ: Find Indian mutual funds using natural language. Built for beginners, with full AMFI-backed metrics for advanced investors."></a>
 <a href="https://github.com/praj1t/Callender"><img src="cards/project-callender-41647014.svg" width="32.5%" alt="Callender: Inbound AI voice agent that answers phone calls, checks live availability, and manages Google Calendar bookings."></a>
 <br>
-<img src="cards/graph-daa25a1d.svg" width="100%" alt="Recent activity: 756 contributions in the last 6 months, 428 in the last 30 days, active on 141 days. Won 2 of 2 hackathons.">
+<img src="cards/graph-35fb4e53.svg" width="100%" alt="Recent activity: 756 contributions in the last 6 months, 420 in the last 30 days, active on 141 days. Won 2 of 2 hackathons.">
 
 </div>
 <!-- cards:end -->
