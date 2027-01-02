@@ -618,6 +618,10 @@ def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STE
             if as_ / 8.0 < 35:
                 continue
             r_m, g_m, b_m = rs / 8.0, gs / 8.0, bs / 8.0
+            lum_m = (0.299 * r_m + 0.587 * g_m + 0.114 * b_m) / 255.0
+            if lum_m < 0.22:
+                lift = 56 + int(lum_m * 80)
+                r_m, g_m, b_m = max(r_m, lift + 5), max(g_m, lift + 2), max(b_m, lift)
     return None
 
 
