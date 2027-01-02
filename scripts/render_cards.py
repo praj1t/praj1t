@@ -647,7 +647,12 @@ def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STE
                             (px_c - rad, py_c - rad, px_c + rad, py_c + rad),
                             fill=(int(r_m), int(g_m), int(b_m), int(min(255, pa_eff))),
                         )
-    return None
+
+    final = canvas.resize((cw, ch), Image.LANCZOS)
+    final = final.quantize(colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    buf = io.BytesIO()
+    final.save(buf, format="PNG", optimize=True)
+    return cw, ch, base64.b64encode(buf.getvalue()).decode()
 
 
 # ------------------------------------------------------------------------- particle portrait
