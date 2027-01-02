@@ -622,6 +622,31 @@ def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STE
             if lum_m < 0.22:
                 lift = 56 + int(lum_m * 80)
                 r_m, g_m, b_m = max(r_m, lift + 5), max(g_m, lift + 2), max(b_m, lift)
+            base_x = cx * cell_px_w
+            base_y = ry * cell_px_h
+            for dy in range(4):
+                sy = ry * 4 + dy
+                frac_y = sy / max(1, sub_h - 1)
+                fade = 1.0
+                if frac_y > 0.76:
+                    t = max(0.0, min(1.0, (1.0 - frac_y) / 0.24))
+                    fade = t * t * (3.0 - 2.0 * t)
+                for dx in range(2):
+                    sx = cx * 2 + dx
+                    pr, pg, pb, pa = px[sx, sy]
+                    pa_eff = pa * fade
+                    if pa_eff < 40:
+                        continue
+                    pl = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255.0
+                    prob = (0.18 + 0.85 * pl) * (pa_eff / 255.0)
+                    if prob > bayer[sy & 3][sx & 3]:
+                        px_c = (base_x + dx * dot_step + 1.0) * S
+                        py_c = (base_y + dy * dot_step + 1.0) * S
+                        rad = 0.88 * S
+                        draw.ellipse(
+                            (px_c - rad, py_c - rad, px_c + rad, py_c + rad),
+                            fill=(int(r_m), int(g_m), int(b_m), int(min(255, pa_eff))),
+                        )
     return None
 
 
