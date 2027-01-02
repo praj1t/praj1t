@@ -140,7 +140,7 @@ T_REPO0, T_REPO_STEP = 1.15, 0.22
 # Looping effects. Every card repeats on the same clock, each a little later than the one
 # above it, so the shine travels down the page again every LOOP seconds.
 LOOP = 8.0
-L_NAME, L_PORTRAIT = 1.6, 2.4
+L_NAME = 1.6
 L_TILES = [3.2, 3.4, 3.6]
 L_PROJECTS, L_PROJECT_STEP = 4.2, 0.2
 L_GRAPH = 5.2
@@ -498,48 +498,53 @@ def pulse(card: Card, cx: float, cy: float, r0: float, r1: float, color: str, du
 
 
 def sweep(card: Card, x0: float, x1: float, y0: float, y1: float, begin: float,
-          color: str = "#FFFFFF", opacity: float = 0.12, band: float = 80, clip: bool = False) -> None:
+          color: str = "#FFFFFF", opacity: float = 0.12, band: float = 80, clip: bool = False,
+          span: float = 0.17) -> tuple[float, float]:
     """A soft diagonal band of light that crosses the box x0..x1 once per LOOP, then waits off to the side."""
+    h = y1 - y0
+    lean = h * 0.4
+    start, end = x0 - band - lean - 4, x1 + 4
     if STATIC:
-        return
+        return start, end
     n = len(card.defs)
     card.defs.append(
         f'<linearGradient id="sw{n}"><stop offset="0" stop-color="{color}" stop-opacity="0"/>'
         f'<stop offset=".5" stop-color="{color}" stop-opacity="{opacity}"/>'
         f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient>'
     )
-    h = y1 - y0
-    lean = h * 0.4
-    start, end = x0 - band - lean - 4, x1 + 4
     shape = (
         f'<path d="M0 {fmt(y1)}L{fmt(lean)} {fmt(y0)}H{fmt(lean + band)}L{fmt(band)} {fmt(y1)}Z" fill="url(#sw{n})" '
         f'transform="translate({fmt(start)} 0)">'
         f'<animateTransform attributeName="transform" type="translate" values="{fmt(start)} 0;{fmt(end)} 0;{fmt(end)} 0" '
-        f'keyTimes="0;.17;1" dur="{fmt(LOOP)}s" begin="{fmt(begin)}s" repeatCount="indefinite"/></path>'
+        f'keyTimes="0;{fmt(span)};1" dur="{fmt(LOOP)}s" begin="{fmt(begin)}s" repeatCount="indefinite"/></path>'
     )
     if clip:
         card.defs.append(f'<clipPath id="sc{n}"><rect x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(x1 - x0)}" height="{fmt(h)}"/></clipPath>')
         shape = f'<g clip-path="url(#sc{n})">{shape}</g>'
     card.motion(shape)
+    return start, end
 
 
 def shine_text(card: Card, lines: list[tuple[float, float, str]], font: str, size: float, ls: float,
-               x0: float, x1: float, begin: float, color: str = SHINE) -> None:
+               x0: float, x1: float, begin: float, color: str = SHINE,
+               travel: tuple[float, float] | None = None, span: float = 0.2) -> None:
     """A glint that swipes across text already drawn at (x, y, string): a copy of the text
     filled with a moving slanted gradient, so only the letters catch the light."""
     if STATIC:
         return
     n = len(card.defs)
-    # the band is slanted (it leans 38 down per 110 across), so its rest position has to clear
-    # the lowest line of text as well as the right-hand edge
-    start, end = x0 - 150, x1 + 30 + max(y for _, y, _ in lines) * 38 / 110
+    # gradient vector (110, 44) gives bands with slope dx/dy = -0.4, matching sweep()'s lean = h * 0.4
+    if travel is not None:
+        start, end = travel
+    else:
+        start, end = x0 - 150, x1 + 30 + max(y for _, y, _ in lines) * 44 / 110
     card.defs.append(
-        f'<linearGradient id="sh{n}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="110" y2="38" '
+        f'<linearGradient id="sh{n}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="110" y2="44" '
         f'gradientTransform="translate({fmt(start)} 0)">'
         f'<stop offset="0" stop-color="{color}" stop-opacity="0"/><stop offset=".5" stop-color="{color}"/>'
         f'<stop offset="1" stop-color="{color}" stop-opacity="0"/>'
         f'<animateTransform attributeName="gradientTransform" type="translate" values="{fmt(start)} 0;{fmt(end)} 0;{fmt(end)} 0" '
-        f'keyTimes="0;.2;1" dur="{fmt(LOOP)}s" begin="{fmt(begin)}s" repeatCount="indefinite"/></linearGradient>'
+        f'keyTimes="0;{fmt(span)};1" dur="{fmt(LOOP)}s" begin="{fmt(begin)}s" repeatCount="indefinite"/></linearGradient>'
     )
     style = f' style="letter-spacing:{fmt(ls)}px"' if ls else ""
     card.use(font, "".join(t for _, _, t in lines))
@@ -767,12 +772,17 @@ def card_hero(t0: float) -> Card:
             f'<image href="data:image/png;base64,{b64}" x="{fmt(dx)}" y="{fmt(dy)}" '
             f'width="{fmt(dw)}" height="{fmt(dh)}"{c.A("fade", 0.35)}/>'
         )
-        sweep(c, dx, dx + dw, dy, dy + dh, L_PORTRAIT, color="#FFFFFF", opacity=0.07, band=90, clip=True)
 
     for k, ln in enumerate(lines):
         c.text(PAD - 4, base1 + line_h * k, ln, "display", size, P["text"], ls=NAME_TRACKING, anim=("rise", 0.15 + 0.12 * k))
+
+    # One unified diagonal glare sweeping across the name and portrait in a single motion
+    hero_band, hero_span = 110.0, 0.22
+    sw_start, sw_end = sweep(c, 0, W, 0, h, L_NAME, color="#FFFFFF", opacity=0.075, band=hero_band, span=hero_span)
+    # Center of shine_text gradient (110, 44) at y=0 is gx + 63.8; sweep center at y=0 is tx + h*0.4 + band/2
+    align_dx = h * 0.4 + hero_band / 2 - (110 * 110 + 44 * 44) / (2 * 110)
     shine_text(c, [(PAD - 4, base1 + line_h * k, ln) for k, ln in enumerate(lines)], "display", size, NAME_TRACKING,
-               PAD, PAD + left_w + 20, L_NAME)
+               0, W, L_NAME, travel=(sw_start + align_dx, sw_end + align_dx), span=hero_span)
 
     c.add(
         f'<path d="M{PAD} {fmt(label_y - 4)}h20" stroke="{P["gold"]}" stroke-width="2.5" stroke-linecap="round" '
