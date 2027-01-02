@@ -575,6 +575,29 @@ def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STE
     rgb = ImageEnhance.Contrast(rgb).enhance(1.15)
     rgb = ImageEnhance.Color(rgb).enhance(1.10)
     im = Image.merge("RGBA", (*rgb.split(), im.getchannel("A")))
+
+    scale = target_h / im.height
+    w, h = round(im.width * scale), target_h
+    gap_x, gap_y = 1.6, 2.0
+    cell_px_w = dot_step * 2 + gap_x
+    cell_px_h = dot_step * 4 + gap_y
+
+    cols, rows = max(1, int(w / cell_px_w)), max(1, int(h / cell_px_h))
+    sub_w, sub_h = cols * 2, rows * 4
+    small = im.resize((sub_w, sub_h), Image.LANCZOS)
+    px = small.load()
+
+    bayer = (
+        (0.0, 0.5, 0.125, 0.625),
+        (0.75, 0.25, 0.875, 0.375),
+        (0.1875, 0.6875, 0.0625, 0.5625),
+        (0.9375, 0.4375, 0.8125, 0.3125),
+    )
+
+    S = 2
+    cw, ch = int(cols * cell_px_w), int(rows * cell_px_h)
+    canvas = Image.new("RGBA", (cw * S, ch * S), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
     return None
 
 
