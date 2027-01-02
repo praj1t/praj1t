@@ -753,16 +753,16 @@ def card_hero(t0: float) -> Card:
     c.add(f'<rect x="0" y="{fmt(horizon_y - 2)}" width="{W}" height="{fmt((h - horizon_y) * 0.5)}" fill="url(#floorfade)"/>')
     add_cosmic_stars(c, 0, 0, W, horizon_y + 20, count=42, seed=7)
 
-    # Braille stipple-matrix portrait on the right, flush near the bottom edge
+    # Braille stipple-matrix portrait on the right, aligned with the display type
     art = portrait_braille_png()
     if art:
         pw, ph, b64 = art
-        rx0, ry0 = 436, 12
-        rw, rh = W - 14 - rx0, h - ry0
+        rx0, ry0 = 432, 10
+        rw, rh = W - 12 - rx0, h - ry0
         scale = min(rw / pw, rh / ph)
         dw, dh = pw * scale, ph * scale
         dx = rx0 + (rw - dw) / 2
-        dy = h - dh + 4
+        dy = ry0 + (rh - dh) * 0.25
         c.add(
             f'<image href="data:image/png;base64,{b64}" x="{fmt(dx)}" y="{fmt(dy)}" '
             f'width="{fmt(dw)}" height="{fmt(dh)}"{c.A("fade", 0.35)}/>'
