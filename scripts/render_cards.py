@@ -598,6 +598,26 @@ def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STE
     cw, ch = int(cols * cell_px_w), int(rows * cell_px_h)
     canvas = Image.new("RGBA", (cw * S, ch * S), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
+
+    for ry in range(rows):
+        for cx in range(cols):
+            rs = gs = bs = as_ = 0
+            for dy in range(4):
+                sy = ry * 4 + dy
+                frac_y = sy / max(1, sub_h - 1)
+                fade = 1.0
+                if frac_y > 0.76:
+                    t = max(0.0, min(1.0, (1.0 - frac_y) / 0.24))
+                    fade = t * t * (3.0 - 2.0 * t)
+                for dx in range(2):
+                    pr, pg, pb, pa = px[cx * 2 + dx, sy]
+                    rs += pr
+                    gs += pg
+                    bs += pb
+                    as_ += int(pa * fade)
+            if as_ / 8.0 < 35:
+                continue
+            r_m, g_m, b_m = rs / 8.0, gs / 8.0, bs / 8.0
     return None
 
 
