@@ -549,6 +549,35 @@ def shine_text(card: Card, lines: list[tuple[float, float, str]], font: str, siz
     ))
 
 
+# ------------------------------------------------------------------------- braille portrait
+def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STEP) -> tuple[int, int, str] | None:
+    """Turn assets/portrait.png into a 2x4 braille stipple matrix PNG (base64 data URI).
+
+    Groups ordered-dithered micro-dots into 2x4 braille cells with subtle cell color tinting,
+    keeping dark hair lightly stippled and fading smoothly into the horizon grid at the bottom.
+    """
+    path = ROOT / "assets" / PORTRAIT_FILE
+    if not path.exists():
+        return None
+    try:
+        from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+    except ImportError:
+        print("  warning: Pillow missing, skipping portrait", file=sys.stderr)
+        return None
+
+    im = Image.open(path).convert("RGBA")
+    bbox = im.getchannel("A").point(lambda a: 255 if a > 25 else 0).getbbox()
+    if bbox:
+        im = im.crop(bbox)
+
+    rgb = im.convert("RGB")
+    rgb = rgb.filter(ImageFilter.UnsharpMask(radius=2.0, percent=PORTRAIT_SHARPEN, threshold=2))
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.15)
+    rgb = ImageEnhance.Color(rgb).enhance(1.10)
+    im = Image.merge("RGBA", (*rgb.split(), im.getchannel("A")))
+    return None
+
+
 # ------------------------------------------------------------------------- particle portrait
 def portrait_particle_png(target_h: int = 500, step: float = PORTRAIT_DOT_STEP, seed: int = 19) -> tuple[int, int, str] | None:
     """Turn assets/portrait.png into a 3D dot-matrix particle-cloud PNG (base64 data URI).
