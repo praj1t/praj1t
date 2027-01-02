@@ -655,102 +655,6 @@ def portrait_braille_png(target_h: int = 460, dot_step: float = PORTRAIT_DOT_STE
     return cw, ch, base64.b64encode(buf.getvalue()).decode()
 
 
-# ------------------------------------------------------------------------- particle portrait
-def portrait_particle_png(target_h: int = 500, step: float = PORTRAIT_DOT_STEP, seed: int = 19) -> tuple[int, int, str] | None:
-    """Turn assets/portrait.png into a 3D dot-matrix particle-cloud PNG (base64 data URI).
-
-    Preserves the real photo's warm skin & hair tones on a dark cosmic card, lifts deep hair/shirt
-    dots so curls stay textured, adds subtle rim-light particles along the hair contour, and
-    scatters/dissolves dots cleanly at the bottom edge.
-    """
-    path = ROOT / "assets" / PORTRAIT_FILE
-    if not path.exists():
-        return None
-    try:
-        from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
-    except ImportError:
-        print("  warning: Pillow missing, skipping portrait", file=sys.stderr)
-        return None
-
-    rng = random.Random(seed)
-    im = Image.open(path).convert("RGBA")
-    bbox = im.getchannel("A").point(lambda a: 255 if a > 25 else 0).getbbox()
-    if bbox:
-        im = im.crop(bbox)
-
-    rgb = im.convert("RGB")
-    rgb = rgb.filter(ImageFilter.UnsharpMask(radius=2.0, percent=PORTRAIT_SHARPEN, threshold=2))
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.12)
-    rgb = ImageEnhance.Color(rgb).enhance(1.08)
-    im = Image.merge("RGBA", (*rgb.split(), im.getchannel("A")))
-
-    scale = target_h / im.height
-    w, h = int(im.width * scale), target_h
-    pad_x, pad_top, pad_bot = 16, 16, 24
-    cw, ch = w + 2 * pad_x, h + pad_top + pad_bot
-
-    im_s = im.resize((w, h), Image.LANCZOS)
-    px = im_s.load()
-    ab_px = im_s.getchannel("A").filter(ImageFilter.GaussianBlur(radius=3.5)).load()
-
-    # 2x supersampled dot drawing for smooth anti-aliased circles
-    S = 2
-    canvas = Image.new("RGBA", (cw * S, ch * S), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(canvas)
-    cols, rows = int(w / step), int(h / step)
-
-    for row in range(rows):
-        fy = (row + 0.5) * step
-        iy = min(h - 1, int(fy))
-        bot_frac = (fy - h * 0.78) / (h * 0.22) if fy > h * 0.78 else 0.0
-        for col in range(cols):
-            fx = (col + 0.5) * step
-            ix = min(w - 1, int(fx))
-            r, g, b, a = px[ix, iy]
-            if a < 55:
-                continue
-            if bot_frac > 0 and rng.random() > max(0.0, (1.0 - bot_frac) ** 1.35):
-                continue
-
-            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-            if lum < 0.22:
-                lift = 36 + int(lum * 85)
-                r, g, b = max(r, lift + 4), max(g, lift + 1), max(b, lift - 2)
-
-            if fy < h * 0.65 and ab_px[ix, iy] < 195 and a > 120 and rng.random() < 0.42:
-                boost = rng.uniform(1.55, 2.2)
-                r = min(245, int(r * boost + 45))
-                g = min(232, int(g * boost + 38))
-                b = min(215, int(b * boost + 28))
-
-            jx = rng.uniform(-0.22, 0.22) * step
-            jy = rng.uniform(-0.22, 0.22) * step
-            if bot_frac > 0:
-                jy += rng.uniform(0.0, bot_frac * 18.0)
-                jx += rng.uniform(-bot_frac * 5.0, bot_frac * 5.0)
-
-            cx, cy = (pad_x + fx + jx) * S, (pad_top + fy + jy) * S
-            base_r = step * (0.31 + 0.13 * min(1.0, lum * 1.15))
-            if bot_frac > 0:
-                base_r *= rng.uniform(0.65, 1.05)
-            rad = max(1.1, base_r) * S
-            dot_a = int(min(255, a * (0.78 + 0.22 * lum)))
-            draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(r, g, b, dot_a))
-
-    for _ in range(28):
-        ax = rng.uniform(pad_x * 0.5, cw - pad_x * 0.5) * S
-        ay = rng.uniform(pad_top * 0.5, ch - pad_bot * 0.5) * S
-        ar = rng.uniform(0.8, 1.5) * S
-        draw.ellipse((ax - ar, ay - ar, ax + ar, ay + ar), fill=(235, 224, 198, rng.randint(55, 145)))
-
-    final = canvas.resize((cw, ch), Image.LANCZOS)
-    # Quantize to 128 RGBA colors to keep hero.svg lightweight (~100 KB) while staying crisp
-    final = final.quantize(colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-    buf = io.BytesIO()
-    final.save(buf, format="PNG", optimize=True)
-    return cw, ch, base64.b64encode(buf.getvalue()).decode()
-
-
 def cosmic_floor_grid(x0: float, y1: float, x1: float, horizon_y: float, vp_x: float) -> str:
     """Subtle receding 3D perspective grid across the bottom of the dark cosmic hero."""
     parts = []
@@ -849,8 +753,8 @@ def card_hero(t0: float) -> Card:
     c.add(f'<rect x="0" y="{fmt(horizon_y - 2)}" width="{W}" height="{fmt((h - horizon_y) * 0.5)}" fill="url(#floorfade)"/>')
     add_cosmic_stars(c, 0, 0, W, horizon_y + 20, count=42, seed=7)
 
-    # Particle-cloud portrait on the right, flush near the bottom edge
-    art = portrait_particle_png()
+    # Braille stipple-matrix portrait on the right, flush near the bottom edge
+    art = portrait_braille_png()
     if art:
         pw, ph, b64 = art
         rx0, ry0 = 436, 12
