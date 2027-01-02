@@ -115,9 +115,9 @@ FEATURED = [
              "and manages Google Calendar bookings."},
 ]
 
-# Portrait. The cut-out is turned into a 3D dot-matrix particle cloud on the dark cosmic hero.
+# Portrait. The cut-out is turned into a braille stipple matrix on the dark cosmic hero.
 PORTRAIT_FILE = "portrait.png"
-PORTRAIT_DOT_STEP = 4.5      # spacing between particle dots, px (smaller = denser)
+PORTRAIT_DOT_STEP = 2.6      # subpixel dot spacing inside each 2x4 braille cell, px
 PORTRAIT_SHARPEN = 135       # unsharp-mask strength, percent
 HERO_MIN_H = 400
 
