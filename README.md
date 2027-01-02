@@ -8,7 +8,7 @@
 <!-- cards:start -->
 <div align="center">
 
-<img src="cards/hero-4965909f.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
+<img src="cards/hero-106329da.svg" width="100%" alt="Prajit Balan. Computer Engineering @ University of Waterloo. Building AI agents and full-stack systems. Currently learning inference.">
 <br>
 <a href="https://www.linkedin.com/in/prajitbalan"><img src="cards/tile-1-5b507cd1.svg" width="32.5%" alt="Prajit Balan on LinkedIn"></a>
 <a href="https://x.com/prajitbalan"><img src="cards/tile-2-7759203a.svg" width="32.5%" alt="Prajit Balan on X"></a>
@@ -20,7 +20,7 @@
 <a href="https://github.com/praj1t/NavIQ"><img src="cards/project-naviq-56334f04.svg" width="32.5%" alt="NavIQ: Find Indian mutual funds using natural language. Built for beginners, with full AMFI-backed metrics for advanced investors."></a>
 <a href="https://github.com/praj1t/Callender"><img src="cards/project-callender-548130b6.svg" width="32.5%" alt="Callender: Inbound AI voice agent that answers phone calls, checks live availability, and manages Google Calendar bookings."></a>
 <br>
-<img src="cards/graph-37df28ed.svg" width="100%" alt="Recent activity: 1253 contributions in the last 6 months, 854 in the last 30 days, active on 157 days. Won 2 of 2 hackathons.">
+<img src="cards/graph-ca6ed57f.svg" width="100%" alt="Recent activity: 1259 contributions in the last 6 months, 860 in the last 30 days, active on 157 days. Won 2 of 2 hackathons.">
 
 </div>
 <!-- cards:end -->
